@@ -93,7 +93,7 @@ namespace Dora
     {
         public List<TaskItem> Tasks { get; set; }
         public bool NotesRight { get; set; }
-        public string Look { get; set; }            // garden, ocean, biscuit, night
+        public string Look { get; set; }            // hills or village; anything else means not picked yet
         public bool Quiet { get; set; }             // stay away during full-screen apps
         public string LastHello { get; set; }       // the last day Dora said good morning
         public Dictionary<string, int> Focus { get; set; }  // finished focus sessions per day
@@ -107,7 +107,7 @@ namespace Dora
             OnDuty = true;
             BreakMinutes = 45;
             BreakText = "walkies! time to stretch";
-            Look = "garden";
+            Look = "";
             Quiet = true;
             Focus = new Dictionary<string, int>();
         }
@@ -120,9 +120,12 @@ namespace Dora
         public static Data Data = new Data();
         public static event Action Changed;
 
+        /// <summary>Snapshot mode: dora.json is never read or written, and Save() only tells everyone that Data changed.</summary>
+        public static bool Sandbox;
+
         public static void Load()
         {
-            if (!File.Exists(FilePath)) return;
+            if (Sandbox || !File.Exists(FilePath)) return;
             try
             {
                 Data = new JavaScriptSerializer().Deserialize<Data>(File.ReadAllText(FilePath)) ?? new Data();
@@ -143,6 +146,11 @@ namespace Dora
 
         public static void Save()
         {
+            if (Sandbox)
+            {
+                if (Changed != null) Changed();
+                return;
+            }
             Directory.CreateDirectory(Folder);
             string tmp = FilePath + ".tmp";
             File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(Data));
@@ -160,7 +168,7 @@ namespace Dora
             return Data.Tasks.Count(t => t.Done.Contains(key)) + focus;
         }
 
-        /// <summary>Paws earned since Monday: each one is a flower in the yard.</summary>
+        /// <summary>Paws earned since Monday: each one is a gold bone (hills) or a flower (village) in the yard.</summary>
         public static int WeekPaws
         {
             get

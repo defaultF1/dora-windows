@@ -123,12 +123,25 @@ namespace Dora
             if (Finished != null) Finished();
         }
 
+        /// <summary>The message with every letter already written (used for snapshots).</summary>
+        public static FrameworkElement Written(string text)
+        {
+            Trail written = new Trail(text);
+            written.Reach(written.Wide * 10 + 1000);
+            return written;
+        }
+
         /// <summary>Paw prints that turn into letters a moment after Dora has stepped off them.</summary>
         class Trail : FrameworkElement
         {
             public const double Tall = 26;
-            const double Size = 20, Pad = 4, Stride = 15, Delay = 34;
-            static readonly Brush Ink = Px.B("#6B4423"), Pale = Px.B("#FFF8E8");
+            const double Pad = 4, Stride = 15, Delay = 34;
+            readonly Brush ink, pale;      // the look's trail colours: dark prints with a light edge
+            readonly FontFamily font;      // the look's letters, twice their usual size
+            readonly double Size;
+            /// <summary>The top of the letters' line box, art px down. The arcade capitals fill the top of their
+            /// line box, so they sit lower, or the top of their 2 px halo is cut off at the window's edge.</summary>
+            readonly double top;
             public readonly double Wide;
             readonly string text;
             readonly double[] at;
@@ -136,12 +149,18 @@ namespace Dora
 
             public Trail(string words)
             {
-                text = words;
+                Theme look = Theme.Now;
+                text = look.Cased(words);
+                ink = look.TrailInk;
+                pale = look.TrailHalo;
+                font = look.Font;
+                Size = look.TextSize * 2;
+                top = look.Caps ? 6 : 1;
                 IsHitTestVisible = false;
                 Px.Crisp(this);
                 at = new double[text.Length + 1];
                 for (int i = 1; i <= text.Length; i++)
-                    at[i] = Math.Round(Art.Letters(text.Substring(0, i), Size, Ink).WidthIncludingTrailingWhitespace / Px.U);
+                    at[i] = Math.Round(Art.Letters(text.Substring(0, i), Size, ink, font).WidthIncludingTrailingWhitespace / Px.U);
                 Wide = at[text.Length] + Pad * 2;
                 Width = Px.S(Wide);
                 Height = Px.S(Tall);
@@ -158,14 +177,14 @@ namespace Dora
             {
                 for (int i = 0; i < text.Length; i++)
                     if (text[i] != ' ' && reached > Pad + at[i + 1] + Delay)
-                        Art.Halo(d, text[i].ToString(), Size, Pad + at[i], 1, 2, Pale);
+                        Art.Halo(d, text[i].ToString(), Size, Pad + at[i], top, 2, pale, font);
                 for (int i = 0; i < text.Length; i++)
                     if (text[i] != ' ' && reached > Pad + at[i + 1] + Delay)
-                        Art.Plain(d, text[i].ToString(), Size, Pad + at[i], 1, Ink);
+                        Art.Plain(d, text[i].ToString(), Size, Pad + at[i], top, ink, font);
                 int step = 0;
                 for (double p = Pad; p + 9 <= Wide; p += Stride, step++)
                     if (reached > p + 9 && reached <= p + 9 + Delay)
-                        Art.Stamp(d, Art.Paw, p, step % 2 == 0 ? 8 : 15, Ink, Pale);
+                        Art.Stamp(d, Art.Paw, p, step % 2 == 0 ? 8 : 15, ink, pale);
             }
         }
     }

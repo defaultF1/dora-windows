@@ -32,7 +32,11 @@ WHAT SHE DOES
 - Focus mode: start a 15 / 25 / 45 minute focus timer. Finish it to earn paws.
 - Break walks: every 45 minutes (you can pick 30, 60, 90 or never) she trots across the
   screen to remind you to stand up and stretch. Pet her as she goes by.
-- Colours: garden, ocean, biscuit or night.
+- Two looks: "hills" (a little brick castle with an 8-bit font) and "village" (a wooden
+  quest board with an RPG menu). The first time she starts, Dora asks which one you like.
+  Change it any time with the gear (hills) or OPTIONS (village) at the bottom-left of the panel.
+  When you open the panel, the castle builds itself up out of the taskbar brick by brick
+  (the quest board rises and pins its notes on).
 - Quiet: put her to sleep when you're busy. She also stays hidden while a game, video or
   presentation is full screen (you can switch that off).
 - Right-click her tray face for: Open, Walk now, Quit.
