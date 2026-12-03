@@ -1,0 +1,5 @@
+# build output (run build.ps1 to make it)
+app/Dora.exe
+*.pdb
+Thumbs.db
+__pycache__/
