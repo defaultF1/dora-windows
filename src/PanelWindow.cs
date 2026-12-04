@@ -184,8 +184,9 @@ namespace Dora
 
         /// <summary>
         /// With an auto-hiding taskbar the work area is the whole screen, and the taskbar pops up over its bottom 48 WPF units.
-        /// The look's panel then stands this many whole art pixels up (rounded up, so the page buttons stay clear of the taskbar),
-        /// on a footing that fills the gap down to the screen bottom. 0 when the taskbar always shows.
+        /// The look's panel then stands a little up from the screen bottom on its footing: one 8-pixel course of the footing
+        /// picture (a row of foundation stones, a band of earth). The user found a footing tall enough to clear the whole
+        /// taskbar far too big, so the taskbar covers the panel's bottom edge while it is popped up. 0 when the taskbar always shows.
         /// </summary>
         public static int LiftArt
         {
@@ -193,7 +194,7 @@ namespace Dora
             {
                 System.Windows.Forms.Screen s = System.Windows.Forms.Screen.PrimaryScreen;
                 bool hides = ForceLift.HasValue ? ForceLift.Value : s.WorkingArea.Bottom == s.Bounds.Bottom;
-                return hides ? (int)Math.Ceiling(48 / Px.U - 0.01) : 0;
+                return hides ? 8 : 0;
             }
         }
 
@@ -773,7 +774,7 @@ namespace Dora
 
         // ---- settings ----
 
-        /// <summary>dora is (awake / asleep), dora sits (left / right), hide in full screen (yes / no), break walk (30 min ... never).</summary>
+        /// <summary>dora is (awake / asleep), dora sits (left / right), hide in full screen (yes / no), break walk (30 min ... never), bark sound (on / off).</summary>
         public IList<Choice> Settings
         {
             get
@@ -789,7 +790,9 @@ namespace Dora
                     new Choice { Label = "hide in full screen", Values = new[] { "yes", "no" }, Index = d.Quiet ? 0 : 1,
                         Set = delegate(int i) { d.Quiet = i == 0; Saved(); } },
                     new Choice { Label = "break walk", Values = Breaks, Index = b < 0 ? 1 : b,
-                        Set = delegate(int i) { d.BreakMinutes = BreakMinutes[i]; Saved(); } }
+                        Set = delegate(int i) { d.BreakMinutes = BreakMinutes[i]; Saved(); } },
+                    new Choice { Label = "bark sound", Values = new[] { "on", "off" }, Index = d.Hush ? 1 : 0,
+                        Set = delegate(int i) { d.Hush = i == 1; Saved(); } }
                 };
             }
         }

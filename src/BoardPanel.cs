@@ -20,7 +20,9 @@ namespace Dora
         const int Wide = 264;                        // the board, and the menu window
         const int TopH = 64, PlankH = 12, BottomH = 56;
         const int AreaX = 28, Area = 208;            // the planks between the two posts, where the notes go
-        const int NoteW = 64, NoteGap = 8, NoteIn = 6;
+        // Three notes and two side gaps fill the planks: 3 x 66 + 2 x 5 = 208. The words may come 4 px from a note's sides
+        // (2 px nearer than its 9-slice edge), so the bold village letters still fit two short words to a line.
+        const int NoteW = 66, NoteSide = 5, NoteGap = 8, NoteIn = 6, TextIn = 4;
         const int QuestH = 30;                       // the full-width NEW QUEST... note
         const int ContentTop = 49;                   // the day line, in the free strip of planks under the sign
         const int ContentEnd = 6;                    // planks left under the last thing on the board
@@ -211,33 +213,38 @@ namespace Dora
         static FrameworkElement SignWords(Theme t, Int32Rect face)
         {
             const string title = "QUEST BOARD";
-            double size = TextWide(t, title, 2 * t.TextSize) + 4 <= face.Width && face.Height >= 17 ? 2 * t.TextSize : t.TextSize;
-            int scale = (int)Math.Round(size / t.TextSize), w = TextWide(t, title, size);
+            // Big letters are plain Dora Pixel at twice its size: its strokes are then two pixels wide, as heavy as the
+            // bold cut the rest of the village uses. Small ones (a narrow sign) are the bold cut itself.
+            FontFamily big = Px.Font;
+            bool large = TextWide(big, title, 2 * t.TextSize) + 4 <= face.Width && face.Height >= 17;
+            double size = large ? 2 * t.TextSize : t.TextSize;
+            FontFamily font = large ? big : t.Font;
+            int scale = (int)Math.Round(size / t.TextSize), w = TextWide(font, title, size);
             // The capitals of Dora Pixel are 7 font pixels tall; put them in the middle of the face.
-            double baseline = Art.Letters(title, size, SignInk, t.Font).Baseline / Px.U;
+            double baseline = Art.Letters(title, size, SignInk, font).Baseline / Px.U;
             int x = (face.Width - w) / 2, y = (face.Height - 7 * scale) / 2 - (int)Math.Round(baseline - 7 * scale);
-            return new Carved(t, title, size, x, y) { Width = Px.S(face.Width), Height = Px.S(face.Height) };
+            return new Carved(font, title, size, x, y) { Width = Px.S(face.Width), Height = Px.S(face.Height) };
         }
 
         /// <summary>Words cut into wood: a light edge one pixel under dark letters.</summary>
         class Carved : FrameworkElement
         {
-            readonly Theme t;
+            readonly FontFamily font;
             readonly string text;
             readonly double size;
             readonly int x, y;
 
-            public Carved(Theme t, string text, double size, int x, int y)
+            public Carved(FontFamily font, string text, double size, int x, int y)
             {
-                this.t = t; this.text = text; this.size = size; this.x = x; this.y = y;
+                this.font = font; this.text = text; this.size = size; this.x = x; this.y = y;
                 IsHitTestVisible = false;
                 Px.Crisp(this);
             }
 
             protected override void OnRender(DrawingContext d)
             {
-                Art.Plain(d, text, size, x, y + 1, SignLight, t.Font);
-                Art.Plain(d, text, size, x, y, SignInk, t.Font);
+                Art.Plain(d, text, size, x, y + 1, SignLight, font);
+                Art.Plain(d, text, size, x, y, SignInk, font);
             }
         }
 
@@ -356,7 +363,7 @@ namespace Dora
                 {
                     FrameworkElement note = Pin(parts, Note(p, t, tasks[i], i, tall, words[i], today));
                     // Every other note hangs a pixel lower, so the row looks pinned up by hand.
-                    note.Margin = Px.T(i % 3 == 0 ? 0 : NoteGap, i % 2, 0, 1 - i % 2);
+                    note.Margin = Px.T(i % 3 == 0 ? 0 : NoteSide, i % 2, 0, 1 - i % 2);
                     note.VerticalAlignment = VerticalAlignment.Top;
                     row.Children.Add(note);
                 }
@@ -454,8 +461,8 @@ namespace Dora
         static FrameworkElement NoteWords(PanelWindow p, Theme t, TaskItem task)
         {
             bool done = p.IsDone(task);
-            int room = NoteW - 2 * NoteIn;
-            StackPanel s = new StackPanel { Margin = Px.T(0, 3, 0, 0) };
+            int room = NoteW - 2 * TextIn;
+            StackPanel s = new StackPanel { Margin = Px.T(TextIn - NoteIn, 3, TextIn - NoteIn, 0) };
             foreach (string line in Wrap(t, task.Text, room, 3)) s.Children.Add(Centred(t, line, done ? Faded : Ink, room));
             string time = p.TimeText(task), again = p.RepeatText(task);
             if (!string.IsNullOrEmpty(time))
@@ -1100,10 +1107,12 @@ namespace Dora
         }
 
         /// <summary>How wide some words are, in whole art pixels.</summary>
-        static int TextWide(Theme t, string s, double size)
+        static int TextWide(Theme t, string s, double size) { return TextWide(t.Font, s, size); }
+
+        static int TextWide(FontFamily font, string s, double size)
         {
             if (string.IsNullOrEmpty(s)) return 0;
-            return (int)Math.Ceiling(Art.Letters(s, size, Brushes.White, t.Font).WidthIncludingTrailingWhitespace / Px.U - 0.01);
+            return (int)Math.Ceiling(Art.Letters(s, size, Brushes.White, font).WidthIncludingTrailingWhitespace / Px.U - 0.01);
         }
 
         /// <summary>Breaks words into lines that fit; a word too long for a line is split, and the last line ends in … if it all does not fit.</summary>

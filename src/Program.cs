@@ -325,10 +325,14 @@ namespace Dora
                 Pose(due, folder, "sign-task-" + look.Name + ".png");
                 Pose(new List<Delivery> { new Delivery { Say = "good morning! 2 things on the list today", Shown = DateTime.Now } },
                     folder, "sign-say-" + look.Name + ".png");
-                FrameworkElement trail = BannerWindow.Written(Store.Data.BreakText);
-                Window ground = Host(trail, 0);
-                Shoot(trail, folder, "trail-" + look.Name + ".png");
-                ground.Close();
+                // The reminder on its way in, the bark, the puff and off she goes; then the break walk's arrow sign.
+                Frames(delegate { return new PetWindow(due); }, folder, "task-" + look.Name);
+                Frames(delegate { return new BannerWindow(Store.Data.BreakText); }, folder, "walk-" + look.Name);
+                // ...and when Dora sits on the right, coming in from the right-hand edge.
+                Store.Data.NotesRight = true;
+                Frames(delegate { return new PetWindow(due); }, folder, "task-right-" + look.Name);
+                Frames(delegate { return new BannerWindow(Store.Data.BreakText); }, folder, "walk-right-" + look.Name);
+                Store.Data.NotesRight = false;
             }
             Store.Data.Look = "";
             Pose(new List<Delivery> { new Delivery { Pick = true, Shown = DateTime.Now } }, folder, "sign-pick.png");
@@ -370,7 +374,7 @@ namespace Dora
             return null;
         }
 
-        /// <summary>Dora holding up her sign, straight in the waiting pose.</summary>
+        /// <summary>Dora sitting by her sign, straight in the waiting pose.</summary>
         static void Pose(List<Delivery> list, string folder, string file)
         {
             PetWindow w = new PetWindow(list);
@@ -379,6 +383,33 @@ namespace Dora
             w.SkipIntro();
             Shoot((FrameworkElement)w.Content, folder, file);
             w.Close();
+        }
+
+        /// <summary>Moments of the tow-in, the bark, the puff and the trot off, each saved as "name-moment.png".</summary>
+        static void Frames(Func<SledWindow> make, string folder, string name)
+        {
+            // mode (0 towing, 1 sitting, 2 answered happily), seconds into it, and the file's ending
+            object[][] moments =
+            {
+                new object[] { 0, 0.35, "pull-1" }, new object[] { 0, 1.0, "pull-2" }, new object[] { 0, -0.1, "pull-3" },
+                new object[] { 0, 0.07, "slack" }, new object[] { 1, 0.02, "sit" }, new object[] { 1, 0.12, "sit-2" }, new object[] { 1, 0.47, "bark" }, new object[] { 1, 30.0, "rest" },
+                new object[] { 2, 0.03, "poof-1" }, new object[] { 2, 0.08, "poof-2" }, new object[] { 2, 0.16, "poof-3" },
+                new object[] { 2, 0.28, "poof-4" }, new object[] { 2, 0.42, "poof-5" },
+                new object[] { 2, 0.6, "cheer" }, new object[] { 2, 1.5, "trot" }
+            };
+            foreach (object[] m in moments)
+            {
+                SledWindow w = make();
+                w.Left = Off;
+                w.Show();
+                double t = (double)m[1];
+                // pull-3 is just before she stops; slack is just after.
+                if ((string)m[2] == "pull-3") t += w.PullTime;
+                if ((string)m[2] == "slack") t += w.PullTime;
+                w.PoseAt((int)m[0], t);
+                Shoot((FrameworkElement)w.Content, folder, name + "-" + m[2] + ".png");
+                w.Close();
+            }
         }
 
         /// <summary>An off-screen window to lay something out in; "wide" 0 means as wide as it wants.</summary>

@@ -27,11 +27,13 @@ WHAT SHE DOES
 ------------------------------------------------------------
 - Reminders: click her face in the tray (or press Ctrl+Alt+D anywhere) to open the panel.
   Type a reminder, pick when (15 min, 1 hour, or a time like "at 5pm"), and press Enter.
-- Fetch: when a reminder is due she peeks up from the bottom of the screen holding a sign.
-  Click it to mark it done (she gets a biscuit), or snooze it: 10 min / 1 hour / tomorrow.
+- Fetch: when a reminder is due she backs in from the edge of the screen towing her sign on a
+  little sled, sits down by it and barks once. Click her (or "done") to mark it done, or snooze
+  it: 10 min / 1 hour / tonight. The sign goes up in a puff of dust and she trots off.
+  Don't want the bark? Set "bark sound" to off in the settings.
 - Focus mode: start a 15 / 25 / 45 minute focus timer. Finish it to earn paws.
-- Break walks: every 45 minutes (you can pick 30, 60, 90 or never) she trots across the
-  screen to remind you to stand up and stretch. Pet her as she goes by.
+- Break walks: every 45 minutes (you can pick 30, 60, 90 or never) she tows in an arrow sign
+  ("walkies! time to stretch"; you can change the words). Click her or the sign to send her off.
 - Two looks: "hills" (a little brick castle with an 8-bit font) and "village" (a wooden
   quest board with an RPG menu). The first time she starts, Dora asks which one you like.
   Change it any time with the gear (hills) or OPTIONS (village) at the bottom-left of the panel.

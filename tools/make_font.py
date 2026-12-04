@@ -1,6 +1,7 @@
-"""Builds app/fonts/DoraPixel.ttf, an original 7-row pixel font.
+"""Builds app/fonts/DoraPixel.ttf, an original 7-row pixel font, and its heavy cut DoraPixelBold.ttf.
 
-Usage: python make_font.py OUT.ttf
+Usage: python make_font.py OUT.ttf            (Dora Pixel)
+       python make_font.py --bold OUT.ttf     (Dora Pixel Bold: the same letters with two-pixel strokes)
 """
 import math
 import struct
@@ -105,17 +106,36 @@ def glyph(rs):
     return d + b'\0' * (-len(d) % 4)
 
 
+def embolden(rows):
+    """Two-pixel strokes: first widen every one-pixel gap between two strokes (so m, w and # stay open),
+    then draw each row again one pixel to the right."""
+    w = max(len(r) for r in rows)
+    rows = [r.ljust(w, '.') for r in rows]
+    gaps = {c for r in rows for c in range(1, w - 1) if r[c] == '.' and r[c - 1] == 'X' and r[c + 1] == 'X'}
+    rows = [''.join(ch * (2 if i in gaps else 1) for i, ch in enumerate(r)) for r in rows]
+    out = []
+    for r in rows:
+        o = ['.'] * (len(r) + 1)
+        for i, ch in enumerate(r):
+            if ch == 'X':
+                o[i] = o[i + 1] = 'X'
+        out.append(''.join(o))
+    return out
+
+
 def checksum(b):
     b += b'\0' * (-len(b) % 4)
     return sum(struct.unpack('>%dI' % (len(b) // 4), b)) & 0xFFFFFFFF
 
 
-def build():
+def build(bold=False):
     chars = sorted(G)
     gl, adv, lsb = [glyph([(0, 0, 400, 700)])], [500], [0]
     max_pts, max_con = 4, 1
     for c in chars:
         rows = G[c].split('/')
+        if bold and c != ' ':
+            rows = embolden(rows)
         rs = rects(rows)
         gl.append(glyph(rs))
         adv.append(4 * U if c == ' ' else (max(len(r) for r in rows) + 1) * U)
@@ -160,7 +180,8 @@ def build():
     os2 += struct.pack('>HHHhhhHHII', 0x40, 32, 0x2665, asc, -desc, 0, asc, desc, 1, 0)
     os2 += struct.pack('>hhHHH', 500, 700, 0, 32, 1)
     tables[b'OS/2'] = os2
-    strings = {1: 'Dora Pixel', 2: 'Regular', 3: 'Dora Pixel 1.0', 4: 'Dora Pixel', 5: 'Version 1.0', 6: 'DoraPixel'}
+    name = 'Dora Pixel Bold' if bold else 'Dora Pixel'
+    strings = {1: name, 2: 'Regular', 3: name + ' 1.0', 4: name, 5: 'Version 1.0', 6: name.replace(' ', '')}
     rec = st = b''
     for k in sorted(strings):
         b = strings[k].encode('utf-16-be')
@@ -184,7 +205,9 @@ def build():
 
 
 if __name__ == '__main__':
-    data, count = build()
-    with open(sys.argv[1], 'wb') as fh:
+    bold = '--bold' in sys.argv
+    out = [a for a in sys.argv[1:] if a != '--bold'][0]
+    data, count = build(bold)
+    with open(out, 'wb') as fh:
         fh.write(data)
     print('glyphs', count, 'bytes', len(data))

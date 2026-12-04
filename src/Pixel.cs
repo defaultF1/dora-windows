@@ -19,6 +19,8 @@ namespace Dora
         public static FontFamily Font;
         /// <summary>Press Start 2P, the arcade letters of the hills look: 8 art pixels to the em, so one font pixel is one art pixel.</summary>
         public static FontFamily Arcade;
+        /// <summary>Dora Pixel Bold, the village letters: Dora Pixel with every stroke two pixels wide, like an old console game menu.</summary>
+        public static FontFamily Bold;
         public static readonly string Root = AppDomain.CurrentDomain.BaseDirectory;
 
         public static void Init()
@@ -28,6 +30,7 @@ namespace Dora
             Uri fonts = new Uri("file:///" + Root.Replace('\\', '/') + "fonts/");
             Font = new FontFamily(fonts, "./#Dora Pixel, Segoe UI");
             Arcade = new FontFamily(fonts, "./#Press Start 2P, Segoe UI");
+            Bold = new FontFamily(fonts, "./#Dora Pixel Bold, Segoe UI");
         }
 
         public static double S(double art) { return art * U; }
@@ -69,6 +72,8 @@ namespace Dora
         public string Name, Label;
         public Brush Panel, Row, Line, Ink, Soft, Accent, AccentInk, Button, Time, Note, Shade, Chip, Sky, Grass;
         public Brush Dark, Shine, TrailInk, TrailHalo;
+        /// <summary>The look's wood, for signposts, sleds and the break-walk arrow: edge, light top row, face, shade.</summary>
+        public Brush WoodDark, WoodHi, WoodMid, WoodLo;
 
         public static readonly Theme[] All =
         {
@@ -77,22 +82,24 @@ namespace Dora
                 Name = "hills", Label = "hills", Panel = Px.B("#F3E7CF"), Row = Px.B("#E9D8B4"), Line = Px.B("#5A3A22"), Ink = Px.B("#3A2414"), Soft = Px.B("#5A3A22"),
                 Accent = Px.B("#5CB83C"), AccentInk = Px.B("#FFFFFF"), Button = Px.B("#FFF8EA"), Time = Px.B("#C2541B"),
                 Note = Px.B("#DDA46A"), Shade = Px.B("#B97B45"), Chip = Px.B("#F7E7C4"), Sky = Px.B("#5BB8F5"), Grass = Px.B("#6CC04A"),
-                Dark = Px.B("#2E1C10"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#3A2414"), TrailHalo = Px.B("#FFF8EA")
+                Dark = Px.B("#2E1C10"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#3A2414"), TrailHalo = Px.B("#FFF8EA"),
+                WoodDark = Px.B("#2E1C10"), WoodHi = Px.B("#EBC28E"), WoodMid = Px.B("#DDA46A"), WoodLo = Px.B("#B97B45")
             },
             new Theme
             {
                 Name = "village", Label = "village", Panel = Px.B("#2B38A8"), Row = Px.B("#3341B5"), Line = Px.B("#FFFFFF"), Ink = Px.B("#FFFFFF"), Soft = Px.B("#AEBEF2"),
                 Accent = Px.B("#FFE27A"), AccentInk = Px.B("#1A1F5C"), Button = Px.B("#18206E"), Time = Px.B("#FFD36B"),
                 Note = Px.B("#2B38A8"), Shade = Px.B("#232E96"), Chip = Px.B("#18206E"), Sky = Px.B("#6DB94A"), Grass = Px.B("#9A9A9A"),
-                Dark = Px.B("#0E1340"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#1E2A8C"), TrailHalo = Px.B("#FFFFFF")
+                Dark = Px.B("#0E1340"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#1E2A8C"), TrailHalo = Px.B("#FFFFFF"),
+                WoodDark = Px.B("#2C150E"), WoodHi = Px.B("#C97C48"), WoodMid = Px.B("#B46A3E"), WoodLo = Px.B("#8F4F2D")
             }
         };
 
         /// <summary>The RPG look, where buttons are words with a pointing hand instead of boxes.</summary>
         public bool Village { get { return Name == "village"; } }
 
-        /// <summary>The letters of this look: arcade capitals on hills, Dora Pixel on village.</summary>
-        public FontFamily Font { get { return Village ? Px.Font : (Px.Arcade ?? Px.Font); } }
+        /// <summary>The letters of this look: arcade capitals on hills, Dora Pixel Bold on village.</summary>
+        public FontFamily Font { get { return Village ? (Px.Bold ?? Px.Font) : (Px.Arcade ?? Px.Font); } }
         /// <summary>Hills writes everything in capitals.</summary>
         public bool Caps { get { return !Village; } }
         /// <summary>The usual text size, in art pixels: 8 for the arcade letters (one font pixel per art pixel), 10 for Dora Pixel.</summary>
@@ -1165,28 +1172,80 @@ namespace Dora
         }
     }
 
-    /// <summary>Draws the treats over a pet window: falling biscuit, crumbs, and the paw that floats up.</summary>
+    /// <summary>Draws the little effects over a pet window: falling biscuit, crumbs, the paw that floats up, the marks of
+    /// a bark (or the village's "!"), and the puff of dust a sign goes up in.</summary>
     public class FxLayer : FrameworkElement
     {
+        enum Kind { Crumb, Paw, Biscuit, Marks, Emote, Puff, Dust }
+
         class Bit
         {
+            public Kind What;
             public double X, Y, Vx, Vy, Gravity, Born, Life;
-            public Brush Color;     // crumbs only
-            public string Paw;      // the words beside a floating paw
-            public bool Biscuit;
+            public double X2, R;        // marks: the right-hand set's x; puffs: the full radius
+            public Brush Color;         // crumbs and dust
+            public string Paw;          // the words beside a floating paw
         }
 
         static readonly Brush[] Crumb = { Px.B("#8A5A2B"), Px.B("#6B4423"), Px.B("#FFE9C2") };
+        static readonly Brush PuffEdge = Px.B("#A39D93"), PuffShade = Px.B("#E6E1D8"), PuffWhite = Px.B("#FFFFFF");
+        static readonly Brush Red = Px.B("#E0403A");
+        /// <summary>The three strokes of a bark on her left; mirrored for the right.</summary>
+        static readonly string[] Shout =
+        {
+            "X.....",
+            ".X....",
+            "..X...",
+            "...X..",
+            "......",
+            "XXXX..",
+            "......",
+            "...X..",
+            "..X...",
+            ".X....",
+            "X....."
+        };
+        static readonly string[] ShoutRight = Mirror(Shout);
+        /// <summary>The game's surprise bubble: O dark edge, W white, R the red "!".</summary>
+        static readonly string[] Bubble =
+        {
+            "..OOOOOOOOOO..",
+            ".OWWWWWWWWWWO.",
+            "OWWWWWRRWWWWWO",
+            "OWWWWWRRWWWWWO",
+            "OWWWWWRRWWWWWO",
+            "OWWWWWRRWWWWWO",
+            "OWWWWWRRWWWWWO",
+            "OWWWWWWWWWWWWO",
+            "OWWWWWRRWWWWWO",
+            "OWWWWWRRWWWWWO",
+            ".OWWWWWWWWWWO.",
+            "..OOOOWWOOOO..",
+            ".....OWWO.....",
+            "......OO......"
+        };
         static readonly Random Rng = new Random();
         readonly List<Bit> bits = new List<Bit>();
         double now;
 
         public FxLayer() { IsHitTestVisible = false; Px.Crisp(this); }
 
+        static string[] Mirror(string[] rows)
+        {
+            string[] m = new string[rows.Length];
+            for (int i = 0; i < rows.Length; i++)
+            {
+                char[] c = rows[i].ToCharArray();
+                Array.Reverse(c);
+                m[i] = new string(c);
+            }
+            return m;
+        }
+
         /// <summary>A biscuit that lands at "to" after "life" seconds.</summary>
         public void Biscuit(double x, double from, double to, double life, double at)
         {
-            bits.Add(new Bit { X = x, Y = from, Gravity = 2 * (to - from) / (life * life), Born = at, Life = life, Biscuit = true });
+            bits.Add(new Bit { What = Kind.Biscuit, X = x, Y = from, Gravity = 2 * (to - from) / (life * life), Born = at, Life = life });
         }
 
         public void Crumbs(double x, double y, double at)
@@ -1194,7 +1253,7 @@ namespace Dora
             for (int i = 0; i < 14; i++)
                 bits.Add(new Bit
                 {
-                    X = x + (Rng.NextDouble() - 0.5) * 12, Y = y + (Rng.NextDouble() - 0.5) * 4,
+                    What = Kind.Crumb, X = x + (Rng.NextDouble() - 0.5) * 12, Y = y + (Rng.NextDouble() - 0.5) * 4,
                     Vx = (i % 2 == 0 ? 1 : -1) * (18 + Rng.NextDouble() * 40), Vy = -15 - Rng.NextDouble() * 45, Gravity = 150,
                     Born = at, Life = 0.5 + Rng.NextDouble() * 0.4, Color = Crumb[i % 3]
                 });
@@ -1202,7 +1261,68 @@ namespace Dora
 
         public void PawUp(double x, double y, string words, double at)
         {
-            bits.Add(new Bit { X = x, Y = y, Vy = -13, Born = at, Life = 1.2, Paw = words });
+            bits.Add(new Bit { What = Kind.Paw, X = x, Y = y, Vy = -13, Born = at, Life = 1.2, Paw = words });
+        }
+
+        /// <summary>The marks of one bark: three short strokes each side of her head, the left set's right end at "left", the right set starting at "right".</summary>
+        public void BarkMarks(double left, double right, double top, double at)
+        {
+            bits.Add(new Bit { What = Kind.Marks, X = left - Shout[0].Length, X2 = right, Y = top, Born = at, Life = 0.5 });
+        }
+
+        /// <summary>The "!" bubble: its middle at x, its top at y and its tail's tip at y + 14.</summary>
+        public void Emote(double x, double y, double at)
+        {
+            bits.Add(new Bit { What = Kind.Emote, X = x - Bubble[0].Length / 2, Y = y, Born = at, Life = 0.9 });
+        }
+
+        /// <summary>A puff of dust over the rectangle (art px): one round cloud of big puffs that swell together, then
+        /// break up and dwindle as they drift apart, with a few chips flying out.</summary>
+        public void Poof(double x, double y, double w, double h, Brush[] specks, double at)
+        {
+            double r = Math.Max(10, Math.Min(30, h * 0.42));
+            int across = Math.Max(2, (int)Math.Ceiling(w / (r * 1.25))), down = Math.Max(1, (int)Math.Ceiling(h / (r * 1.25)));
+            double mx = x + w / 2, my = y + h / 2;
+            for (int i = 0; i < across; i++)
+                for (int j = 0; j < down; j++)
+                {
+                    // The outer puffs sit well inside the ends, so the cloud stays clear of Dora beside the sign.
+                    double cx = x + r * 0.8 + i * (w - r * 1.6) / (across - 1) + (Rng.NextDouble() - 0.5) * r * 0.3;
+                    double cy = y + (j + 0.5) * h / down + (Rng.NextDouble() - 0.5) * r * 0.25;
+                    // Leave out the corners, so the cloud is round rather than a block.
+                    double nx = (cx - mx) / (w / 2), ny = (cy - my) / (h / 2), far = nx * nx + ny * ny;
+                    if (far > 1.15 && across > 2) continue;
+                    double len = Math.Max(1, Math.Sqrt((cx - mx) * (cx - mx) + (cy - my) * (cy - my))), v = 10 + Rng.NextDouble() * 14;
+                    bits.Add(new Bit
+                    {
+                        What = Kind.Puff, X = cx, Y = cy, Vx = (cx - mx) / len * v * 0.4, Vy = (cy - my) / len * v * 0.6 - 8,
+                        R = r * (0.9 + 0.3 * Math.Max(0, 1 - Math.Sqrt(far)) + Rng.NextDouble() * 0.15),
+                        Born = at + Rng.NextDouble() * 0.03, Life = 0.48 + Rng.NextDouble() * 0.12
+                    });
+                }
+            int n = (int)Math.Min(24, 10 + w * h / 1500);
+            for (int i = 0; i < n; i++)
+            {
+                double a = Rng.NextDouble() * Math.PI * 2, v = 50 + Rng.NextDouble() * 60;
+                bits.Add(new Bit
+                {
+                    What = Kind.Dust, X = mx + Math.Cos(a) * w * 0.3, Y = my + Math.Sin(a) * h * 0.3,
+                    Vx = Math.Cos(a) * v, Vy = Math.Sin(a) * v * 0.7 - 40, Gravity = 160,
+                    Born = at + 0.05 + Rng.NextDouble() * 0.05, Life = 0.4 + Rng.NextDouble() * 0.3, Color = specks[i % specks.Length]
+                });
+            }
+        }
+
+        /// <summary>A little dust where she lands: small puffs either side of x on the ground at y, drifting outwards.</summary>
+        public void Kick(double x, double y, double spread, double at)
+        {
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = 0; i < 2; i++)
+                    bits.Add(new Bit
+                    {
+                        What = Kind.Puff, X = x + side * (spread - 6 * i), Y = y - i * 2, Vx = side * (14 + 10 * i), Vy = -4,
+                        R = 4 + i + Rng.NextDouble() * 1.5, Born = at + i * 0.03, Life = 0.3 + Rng.NextDouble() * 0.06
+                    });
         }
 
         public void Tick(double time)
@@ -1212,18 +1332,68 @@ namespace Dora
             InvalidateVisual();
         }
 
+        static double Fade(Bit b, double t, double over) { return Math.Max(0, Math.Min(1, (b.Life - t) / over)); }
+
+        /// <summary>How big a puff is t seconds in: it swells to full size in a tenth of a second, holds, then dwindles
+        /// away to nothing (puffs never fade, so overlapping ones never show grey through each other).</summary>
+        static double Radius(Bit b, double t)
+        {
+            double k = Math.Min(1, t / 0.1), grow = 1 - (1 - k) * (1 - k);
+            double gone = Math.Min(1, Math.Max(0, t - 0.18) / Math.Max(0.01, b.Life - 0.18)), shrink = 1 - gone * gone * 0.4 - gone * 0.6;
+            return Math.Round(b.R * (0.3 + 0.7 * grow) * shrink);
+        }
+
+        static void Disc(DrawingContext d, Brush b, double cx, double cy, double r)
+        {
+            int x0 = (int)Math.Round(cx), y0 = (int)Math.Round(cy), ri = (int)r;
+            for (int dy = -ri; dy <= ri; dy++)
+            {
+                int half = (int)Math.Round(Math.Sqrt(Math.Max(0, r * r - dy * dy)));
+                Art.Dot(d, b, x0 - half, y0 + dy, 2 * half + 1, 1);
+            }
+        }
+
         protected override void OnRender(DrawingContext d)
         {
             // The floating paw is written in the same colours as the break-walk trail.
             Theme look = Theme.Now;
             Brush ink = look.TrailInk, pale = look.TrailHalo;
+            // Clouds first, in three passes so overlapping puffs merge into one cloud: edge, shade, white.
+            for (int pass = 0; pass < 3; pass++)
+                foreach (Bit b in bits)
+                {
+                    double t = now - b.Born;
+                    if (b.What != Kind.Puff || t < 0) continue;
+                    double r = Radius(b, t), x = b.X + b.Vx * t, y = b.Y + b.Vy * t;
+                    if (r < 1) continue;
+                    if (pass == 0) Disc(d, PuffEdge, x, y, r + 1);
+                    else if (pass == 1) Disc(d, PuffShade, x, y, r);
+                    else if (r >= 2) Disc(d, PuffWhite, x - Math.Max(1, r / 5), y - Math.Max(1, r / 5), Math.Max(1, r - Math.Max(1, r / 4)));
+                }
             foreach (Bit b in bits)
             {
                 double t = now - b.Born;
+                if (t < 0 || b.What == Kind.Puff) continue;
                 double x = b.X + b.Vx * t, y = b.Y + b.Vy * t + 0.5 * b.Gravity * t * t;
-                if (b.Biscuit) { Art.DogBiscuit(d, x, y); continue; }
+                if (b.What == Kind.Biscuit) { Art.DogBiscuit(d, x, y); continue; }
+                if (b.What == Kind.Marks)
+                {
+                    // Out from her head a pixel at the start, as if pushed by the sound.
+                    double push = t < 0.06 ? 0 : 1;
+                    Art.Stamp(d, Shout, b.X - push, b.Y, ink, pale);
+                    Art.Stamp(d, ShoutRight, b.X2 + push, b.Y, ink, pale);
+                    continue;
+                }
+                if (b.What == Kind.Emote)
+                {
+                    double rise = t < 0.08 ? 2 : 0;
+                    d.PushOpacity(Fade(b, t, 0.12));
+                    Art.Pattern(d, Bubble, b.X, b.Y + rise, new Dictionary<char, Brush> { { 'O', look.Dark }, { 'W', PuffWhite }, { 'R', Red } });
+                    d.Pop();
+                    continue;
+                }
                 d.PushOpacity(Math.Max(0, Math.Min(1, (b.Life - t) * 4)));
-                if (b.Paw != null)
+                if (b.What == Kind.Paw)
                 {
                     double wide = b.Paw == "" ? 0 : Math.Ceiling(Art.Letters(b.Paw, look.TextSize, ink, look.Font).WidthIncludingTrailingWhitespace / Px.U) + 3;
                     double left = Math.Round(x - (wide + 9) / 2), top = Math.Round(y);

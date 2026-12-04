@@ -100,13 +100,17 @@ namespace Dora
         public bool OnDuty { get; set; }
         public int BreakMinutes { get; set; }       // 0 = off
         public string BreakText { get; set; }
+        public bool Hush { get; set; }              // no bark out loud when Dora arrives
+
+        /// <summary>The break-walk sign's words until changed in options (at most 24 letters, the width of the castle's field).</summary>
+        public const string WalkWords = "walkies! time to stretch";
 
         public Data()
         {
             Tasks = new List<TaskItem>();
             OnDuty = true;
             BreakMinutes = 45;
-            BreakText = "walkies! time to stretch";
+            BreakText = WalkWords;
             Look = "";
             Quiet = true;
             Focus = new Dictionary<string, int>();

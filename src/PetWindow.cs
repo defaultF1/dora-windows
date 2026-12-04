@@ -4,10 +4,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
-using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
 
 namespace Dora
 {
@@ -20,31 +17,17 @@ namespace Dora
         public string Key { get { return Pick ? "pick" : Say ?? Task.Id + Day.Ticks + Shown.Ticks + Task.Text; } }
     }
 
-    /// <summary>Dora peeking up from behind the taskbar with a sign: a wooden signpost (hills) or a game dialogue box (village).</summary>
-    public class PetWindow : Window
+    /// <summary>
+    /// A reminder: Dora tows her sign in from the edge of the screen and barks once. The sign is a wooden signpost
+    /// (hills) or a game dialogue box (village), standing on a little sled. Any answer sends it up in a puff of dust.
+    /// </summary>
+    public class PetWindow : SledWindow
     {
-        enum Mode { Enter, Wait, Celebrate, Leave }
-        const double PetW = 66, PetH = 80, Edge = 18, Headroom = 46, Peek = 38, SignAt = 57;
-        const double Caught = 0.5, Happy = 1.75, Ducked = 2.15;
-        static readonly Size Any = new Size(double.PositiveInfinity, double.PositiveInfinity);
         static readonly Brush White = Px.B("#FFFFFF");
 
-        public event Action Finished;
-
-        readonly Canvas canvas = new Canvas { ClipToBounds = true };
-        readonly Image pet;
-        readonly FxLayer fx = new FxLayer();
-        readonly Grid sign = new Grid();
-        readonly ScaleTransform facing = new ScaleTransform(1, 1);
-        readonly DispatcherTimer timer = new DispatcherTimer(DispatcherPriority.Render);
-        readonly System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
-        readonly bool right = Store.Data.NotesRight;
         List<Delivery> items;
-        Mode mode = Mode.Enter;
-        double began, petX, signX, signH, high;
-        double lift;                // how far the sign's foot is above the taskbar (the signpost stands right on it)
         FrameworkElement more;      // the blinking "more" arrow of a dialogue box
-        bool thrown, caught, picked;
+        bool picked, treat;
 
         /// <summary>Is Dora only saying something (good morning, focus done) rather than bringing a task?</summary>
         public bool Saying { get { return items[0].Say != null; } }
@@ -52,28 +35,13 @@ namespace Dora
         public bool Picking { get { return items[0].Pick; } }
         /// <summary>Was a look chosen on the question sign?</summary>
         public bool Picked { get { return picked; } }
-        public bool Busy { get { return mode == Mode.Celebrate || mode == Mode.Leave; } }
 
-        public PetWindow(List<Delivery> first)
+        public PetWindow(List<Delivery> first) : base("Dora")
         {
-            Title = "Dora";
-            Native.MakeFloating(this);
-            Px.Crisp(this);
-            pet = Sprites.Make(Sprites.Idle);
-            pet.Cursor = Cursors.Hand;
-            pet.RenderTransformOrigin = new Point(0.5, 1);
-            pet.RenderTransform = facing;
-            facing.ScaleX = right ? -1 : 1;
-            pet.MouseLeftButtonDown += delegate { Done(); };
             pet.MouseLeftButtonUp += delegate { Done(); };
-            canvas.Children.Add(sign);
-            canvas.Children.Add(pet);
-            canvas.Children.Add(fx);
-            Content = canvas;
-            SetItems(first);
-            timer.Interval = TimeSpan.FromMilliseconds(30);
-            timer.Tick += delegate { Tick(); };
-            timer.Start();
+            items = first;
+            Layout();
+            Start();
         }
 
         public bool Shows(List<Delivery> list)
@@ -84,64 +52,39 @@ namespace Dora
         public void SetItems(List<Delivery> list)
         {
             items = list;
-            BuildSign();
-            sign.Measure(Any);
-            double signW = Math.Ceiling(sign.DesiredSize.Width / Px.U);
-            signH = Math.Ceiling(sign.DesiredSize.Height / Px.U);
-            petX = right ? Edge + signW - (PetW - SignAt) : Edge;
-            signX = right ? Edge : Edge + SignAt;
-            high = Math.Max(PetH + Headroom, signH + 4);
-            Width = Px.S((right ? petX + PetW : signX + signW) + Edge);
-            Height = Px.S(high);
-            fx.Width = Width;
-            fx.Height = Height;
-            Canvas.SetLeft(sign, Px.S(signX));
-            Rect work = Native.WorkArea;
-            // On the right, leave room for the panel.
-            Left = right ? work.Right - Px.S(PanelWindow.Wide + 10) - Width : work.Left;
-            Top = Native.Floor - Height;
-            PlaceSign(mode == Mode.Enter ? signH : 0);
-            PlacePet(0, mode == Mode.Enter ? PetH : 0);
+            Layout();
         }
 
-        /// <summary>Straight to the waiting pose with the sign held up, skipping the peek (used for snapshots).</summary>
-        public void SkipIntro()
-        {
-            Sprites.Set(pet, Sprites.Hold);
-            Go(Mode.Wait);
-            PlacePet(0, 0);
-            PlaceSign(0);
-            if (more != null) more.Visibility = Visibility.Visible;
-        }
+        // Openers that fit a sign she has just towed over.
+        static readonly string[] Openers = { "fetched this for you:", "sniffed this out:", "hauled this over:", "brought you this:", "ears up, it's time:" };
 
-        static readonly string[] Openers = { "fetched this for you:", "sniffed this out:", "dug this up:", "you buried this one:", "ears up, it's time:" };
-
-        void BuildSign()
+        protected override void BuildSign()
         {
             Theme t = Theme.Now;
             sign.Children.Clear();
+            sign.Visibility = Visibility.Visible;
             more = null;
             if (Picking) { BuildQuestion(t); return; }
             bool rpg = t.Village;
             string opener = Saying ? null : Openers[Math.Abs(items[0].Task.Text.Sum(c => (int)c)) % Openers.Length];
+            string time = items.Min(i => i.Shown).ToString("HH:mm");
             StackPanel body = new StackPanel();
-            int from = 0;
             if (rpg)
             {
-                // Like a line of game dialogue: the speaker's name first, in gold.
-                TextBlock first = Line(t, "", t.Ink);
-                first.Margin = new Thickness(0);
-                first.Inlines.Add(new Run(t.Cased("DORA:")) { Foreground = t.Accent });
-                if (Saying)
-                {
-                    first.Inlines.Add(new Run(t.Cased(" " + items[0].Say)) { Foreground = t.Ink });
-                    from = 1;
-                }
-                else first.Inlines.Add(new Run(t.Cased(" " + opener)) { Foreground = t.Soft });
-                body.Children.Add(first);
+                // Like a game's dialogue: the speaker's name in gold, the time on the right of it.
+                Grid head = new Grid();
+                TextBlock name = t.Text("DORA", t.Accent);
+                name.HorizontalAlignment = HorizontalAlignment.Left;
+                TextBlock clock = t.Text(time, t.Time);
+                clock.HorizontalAlignment = HorizontalAlignment.Right;
+                clock.Margin = Px.T(12, 0, 0, 0);
+                head.Children.Add(name);
+                head.Children.Add(clock);
+                body.Children.Add(head);
+                if (opener != null) body.Children.Add(Line(t, opener, t.Ink));
             }
             else if (opener != null) body.Children.Add(Line(t, opener, t.Soft));
-            for (int i = from; i < items.Count && i < 5; i++)
+            for (int i = 0; i < items.Count && i < 5; i++)
                 body.Children.Add(Line(t, items[i].Say ?? items[i].Task.Text.Trim(), t.Ink));
             if (items.Count > 5) body.Children.Add(Line(t, "+ " + (items.Count - 5) + " more", t.Soft));
 
@@ -160,8 +103,7 @@ namespace Dora
             buttons.Margin = Px.T(0, rpg ? 5 : 4, 0, 0);
             body.Children.Add(buttons);
 
-            string time = items.Min(i => i.Shown).ToString("HH:mm");
-            if (rpg) Dialogue(t, body, time);
+            if (rpg) Dialogue(t, body);
             else Signpost(t, body, time);
         }
 
@@ -194,7 +136,21 @@ namespace Dora
             Signpost(t, body, null);
         }
 
-        /// <summary>Hills: a wooden board on a post that stands on the taskbar, with the time on a little plate nailed below the board.</summary>
+        const int SledW = 34;
+
+        /// <summary>The sled under a post whose middle is at "mid" (art px from the sign's left), its tip towards Dora.</summary>
+        FrameworkElement Sled(Theme t, double mid, out Point tieAt, double top)
+        {
+            SledView sled = new SledView(t, SledW, fromRight);
+            double x = Math.Round(mid - SledW / 2.0);
+            sled.HorizontalAlignment = HorizontalAlignment.Left;
+            sled.VerticalAlignment = VerticalAlignment.Top;
+            sled.Margin = Px.T(x, top, 0, 0);
+            tieAt = new Point(x + sled.Tie.X, top + sled.Tie.Y);
+            return sled;
+        }
+
+        /// <summary>Hills: a wooden board on a post standing on the sled, with the time on a little plate nailed below the board.</summary>
         void Signpost(Theme t, FrameworkElement body, string time)
         {
             WoodBox board = new WoodBox(t, Px.T(7, 5, 7, 6));
@@ -202,11 +158,12 @@ namespace Dora
             board.Measure(Any);
             // The post is centred under the board, on whole art pixels.
             double wide = Math.Round(board.DesiredSize.Width / Px.U), at = Math.Floor((wide - Post.Wide) / 2);
+            double boardH = Math.Round(board.DesiredSize.Height / Px.U);
 
             StackPanel stand = new StackPanel();
             stand.Children.Add(new Post(t, at, 4, true));
             stand.Children.Add(board);
-            double foot = 24;
+            double foot = 16;
             Grid below = new Grid();
             if (time != null)
             {
@@ -218,32 +175,29 @@ namespace Dora
                 plate.HorizontalAlignment = HorizontalAlignment.Left;
                 plate.VerticalAlignment = VerticalAlignment.Top;
                 plate.Margin = Px.T(Math.Max(0, at + Post.Wide / 2 - Math.Floor(w / 2)), 2, 0, 0);
-                foot = h + 9;
+                foot = h + 7;
                 below.Children.Add(new Post(t, at, foot, false));
                 below.Children.Add(plate);
             }
             else below.Children.Add(new Post(t, at, foot, false));
+            // The post's foot stands on the sled's runner; the curled tip rises beside it.
+            Point tieAt;
+            below.Children.Add(Sled(t, at + Post.Wide / 2, out tieAt, foot - (SledView.Tall - SledView.Body)));
+            below.Height = Px.S(foot + SledView.Body);
             stand.Children.Add(below);
             sign.Children.Add(stand);
-            lift = 0;
+            tie = new Point(tieAt.X, 4 + boardH + tieAt.Y);
         }
 
-        /// <summary>Village: a game dialogue box, the time on a little tab over its top-left corner and a blinking "more" arrow.</summary>
-        void Dialogue(Theme t, FrameworkElement body, string time)
+        /// <summary>Village: a game dialogue box with a blinking "more" arrow, on a short post standing on the sled.</summary>
+        void Dialogue(Theme t, FrameworkElement body)
         {
-            RpgBox tab = new RpgBox(t, Px.T(3, 0, 3, 0));
-            tab.Child = t.Text(time, t.Time);
-            tab.Measure(Any);
-            tab.HorizontalAlignment = HorizontalAlignment.Left;
-            tab.VerticalAlignment = VerticalAlignment.Top;
-            tab.Margin = Px.T(6, 0, 0, 0);
-
             RpgBox box = new RpgBox(t, Px.T(8, 6, 8, 8));
             box.Child = body;
             box.HorizontalAlignment = HorizontalAlignment.Left;
             box.VerticalAlignment = VerticalAlignment.Top;
-            // The tab covers the top 2 px of the box's border.
-            box.Margin = new Thickness(0, Math.Max(0, Px.Snap(tab.DesiredSize.Height / Px.U) - Px.S(2)), 0, 0);
+            box.Measure(Any);
+            double wide = Math.Round(box.DesiredSize.Width / Px.U), boxH = Math.Round(box.DesiredSize.Height / Px.U);
 
             // The arrow sits 3 px inside the 4-px ring, in the bottom-right corner.
             more = Art.Picture(Art.More, new Dictionary<char, Brush> { { 'X', White } });
@@ -251,13 +205,22 @@ namespace Dora
             more.HorizontalAlignment = HorizontalAlignment.Right;
             more.VerticalAlignment = VerticalAlignment.Bottom;
             more.Margin = Px.T(0, 0, 7, 7);
+            Grid face = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            face.Children.Add(box);
+            face.Children.Add(more);
 
-            Grid all = new Grid { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
-            all.Children.Add(box);
-            all.Children.Add(tab);
-            all.Children.Add(more);
-            sign.Children.Add(all);
-            lift = 1;
+            double at = Math.Floor((wide - Post.Wide) / 2), foot = 10;
+            Grid below = new Grid();
+            below.Children.Add(new Post(t, at, foot, false));
+            Point tieAt;
+            below.Children.Add(Sled(t, at + Post.Wide / 2, out tieAt, foot - (SledView.Tall - SledView.Body)));
+            below.Height = Px.S(foot + SledView.Body);
+
+            StackPanel stand = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+            stand.Children.Add(face);
+            stand.Children.Add(below);
+            sign.Children.Add(stand);
+            tie = new Point(tieAt.X, boxH + tieAt.Y);
         }
 
         /// <summary>8 pm today, or 9 am tomorrow once the evening has begun.</summary>
@@ -268,8 +231,9 @@ namespace Dora
             // While asking which look, only the two pictures answer.
             if (mode != Mode.Wait || Picking) return;
             bool saying = Saying;
+            treat = !saying;
             if (!saying) foreach (Delivery d in items) d.Task.MarkDone(d.Day);
-            Go(Mode.Celebrate);
+            Answer(!saying);
             if (!saying) Store.Save();
         }
 
@@ -279,7 +243,7 @@ namespace Dora
             if (mode != Mode.Wait) return;
             picked = true;
             Store.Data.Look = look.Name;
-            Go(Mode.Celebrate);
+            Answer(true);
             Store.Save();
         }
 
@@ -287,147 +251,21 @@ namespace Dora
         {
             if (mode != Mode.Wait) return;
             foreach (Delivery d in items) d.Task.Snooze(d.Day, back);
-            Go(Mode.Leave);
+            Answer(false);
             Store.Save();
         }
 
-        public void Leave() { if (!Busy) Go(Mode.Leave); }
-
-        void Go(Mode m)
+        /// <summary>Only real tasks earn a paw: "+1" floats up over her head.</summary>
+        protected override void Cheered(double at)
         {
-            mode = m;
-            began = clock.Elapsed.TotalSeconds;
+            if (treat) fx.PawUp(petX + PetW / 2, high - PetH - 8, "+" + items.Count, at);
         }
 
-        /// <summary>0 to 1 as t goes from a to b, slowing down at the end.</summary>
-        static double Ease(double t, double a, double b)
+        protected override void Waiting(double t)
         {
-            t = Math.Max(0, Math.Min(1, (t - a) / (b - a)));
-            return 1 - (1 - t) * (1 - t);
-        }
-
-        /// <summary>"down" is how far Dora is hidden behind the taskbar.</summary>
-        void PlacePet(double sideways, double down)
-        {
-            double w = pet.Width / Px.U, h = pet.Height / Px.U;
-            Canvas.SetLeft(pet, Px.Snap(petX + (PetW - w) / 2 + sideways));
-            // The sitting drawings have a little empty space under the paws.
-            double gap = pet.Source == Sprites.Idle ? 4 : pet.Source == Sprites.Hold ? 3 : 0;
-            Canvas.SetTop(pet, Px.Snap(high - h + gap + down));
-        }
-
-        void PlaceSign(double down) { Canvas.SetTop(sign, Px.Snap(high - lift - signH + down)); }
-
-        void Tick()
-        {
-            double now = clock.Elapsed.TotalSeconds, t = now - began;
-            double cx = petX + PetW / 2, mouth = high - 41;
-            // Only real tasks earn a biscuit and a paw.
-            bool treat = !Saying && !Picking;
-
-            if (mode == Mode.Enter)
-            {
-                // Ears and eyes first, a look to each side, then all the way up, hoisting the sign.
-                double down = PetH - Peek * Ease(t, 0.1, 0.4) - (PetH - Peek + 4) * Ease(t, 1.2, 1.42) + 4 * Ease(t, 1.42, 1.54);
-                double look = t > 0.55 && t < 0.8 ? -2 : t > 0.8 && t < 1.05 ? 2 : 0;
-                PlacePet(look, down);
-                PlaceSign((signH + 4) * (1 - Ease(t, 1.6, 1.85)));
-                if (t > 1.78) Sprites.Set(pet, Sprites.Hold);
-                if (t > 1.9) { PlacePet(0, 0); PlaceSign(0); Go(Mode.Wait); }
-            }
-            else if (mode == Mode.Wait)
-            {
-                // A slow breath, so Dora looks alive without being distracting.
-                PlacePet(0, t % 1.6 < 0.8 ? 0 : 1);
-                if (Saying && t > 25) Go(Mode.Leave);
-            }
-            else if (mode == Mode.Celebrate)
-            {
-                PlaceSign((signH + 4) * Ease(t, 0, 0.25));
-                if (t < Caught)
-                {
-                    Sprites.Set(pet, Sprites.Idle);
-                    if (treat && !thrown) { fx.Biscuit(cx, -6, mouth, Caught, now); thrown = true; }
-                    PlacePet(0, 0);
-                }
-                else if (t < Happy)
-                {
-                    if (!caught)
-                    {
-                        caught = true;
-                        if (treat)
-                        {
-                            fx.Crumbs(cx, mouth, now);
-                            fx.PawUp(cx, high - PetH - 8, "+" + items.Count, now);
-                        }
-                    }
-                    Sprites.Set(pet, Sprites.Celebrate);
-                    PlacePet(Math.Round(Math.Sin(t * 22) * 2), 0);
-                }
-                else
-                {
-                    Sprites.Set(pet, Sprites.Idle);
-                    PlacePet(0, PetH * Ease(t, Happy, Ducked));
-                    if (t > Ducked + 0.1) Finish();
-                }
-            }
-            else
-            {
-                Sprites.Set(pet, Sprites.Idle);
-                PlaceSign((signH + 4) * Ease(t, 0, 0.25));
-                PlacePet(0, PetH * Ease(t, 0.25, 0.65));
-                if (t > 0.75) Finish();
-            }
             // The dialogue's "more" arrow blinks while Dora waits: half a second on, half a second off.
-            if (more != null) more.Visibility = mode != Mode.Wait || t % 1 < 0.5 ? Visibility.Visible : Visibility.Hidden;
-            // Ride up and down with a taskbar that hides itself.
-            double top = Native.Floor - Height;
-            if (Top != top) Top = top;
-            fx.Tick(now);
-        }
-
-        void Finish()
-        {
-            timer.Stop();
-            Close();
-            if (Finished != null) Finished();
-        }
-
-        protected override void OnClosed(EventArgs e)
-        {
-            timer.Stop();
-            base.OnClosed(e);
-        }
-
-        /// <summary>The signpost's wooden pole: dark edges, a shaded right side and a few grain marks.</summary>
-        class Post : FrameworkElement
-        {
-            public const double Wide = 6;
-            readonly Theme t;
-            readonly bool cap;      // the stub above the board has a dark top
-
-            public Post(Theme theme, double left, double tall, bool top)
-            {
-                t = theme;
-                cap = top;
-                Width = Px.S(Wide);
-                Height = Px.S(tall);
-                HorizontalAlignment = HorizontalAlignment.Left;
-                VerticalAlignment = VerticalAlignment.Top;
-                Margin = Px.T(left, 0, 0, 0);
-                IsHitTestVisible = false;
-            }
-
-            protected override void OnRender(DrawingContext d)
-            {
-                int tall = (int)Math.Round(ActualHeight / Px.U);
-                Art.Dot(d, t.Dark, 0, 0, 1, tall);
-                Art.Dot(d, t.Note, 1, 0, 3, tall);
-                Art.Dot(d, t.Shade, 4, 0, 1, tall);
-                Art.Dot(d, t.Dark, 5, 0, 1, tall);
-                for (int y = 5; y + 2 < tall; y += 9) Art.Dot(d, t.Shade, 2, y, 1, 2);
-                if (cap) Art.Dot(d, t.Dark, 0, 0, Wide, 1);
-            }
+            if (more != null) more.Visibility = t % 1 < 0.5 ? Visibility.Visible : Visibility.Hidden;
+            if (Saying && t > 25) Leave();
         }
     }
 }
