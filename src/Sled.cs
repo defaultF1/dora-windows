@@ -588,11 +588,7 @@ namespace Dora
             for (int i = 0; i < lines.Count; i++)
             {
                 double x = x0 + 9 + Math.Floor((textW - Wide(t, lines[i])) / 2.0), y = y0 + i * t.LineSize;
-                if (t.Village)
-                {
-                    Art.Halo(d, lines[i], t.TextSize, x, y, 1, t.WoodDark, t.Font);
-                    Art.Plain(d, lines[i], t.TextSize, x, y, Cream, t.Font);
-                }
+                if (t.Village) Art.EdgedText(d, lines[i], t.TextSize, x, y, 1, Cream, t.WoodDark, t.Font);
                 else Art.Plain(d, lines[i], t.TextSize, x, y, t.Ink, t.Font);
             }
         }

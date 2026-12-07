@@ -81,16 +81,17 @@ namespace Dora
             {
                 Name = "hills", Label = "hills", Panel = Px.B("#F3E7CF"), Row = Px.B("#E9D8B4"), Line = Px.B("#5A3A22"), Ink = Px.B("#3A2414"), Soft = Px.B("#5A3A22"),
                 Accent = Px.B("#5CB83C"), AccentInk = Px.B("#FFFFFF"), Button = Px.B("#FFF8EA"), Time = Px.B("#C2541B"),
-                Note = Px.B("#DDA46A"), Shade = Px.B("#B97B45"), Chip = Px.B("#F7E7C4"), Sky = Px.B("#5BB8F5"), Grass = Px.B("#6CC04A"),
+                Note = Px.B("#DDA46A"), Shade = Px.B("#B97B45"), Chip = Px.B("#F7E7C4"), Sky = Px.B("#9DD3F5"), Grass = Px.B("#8CC47A"),
                 Dark = Px.B("#2E1C10"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#3A2414"), TrailHalo = Px.B("#FFF8EA"),
                 WoodDark = Px.B("#2E1C10"), WoodHi = Px.B("#EBC28E"), WoodMid = Px.B("#DDA46A"), WoodLo = Px.B("#B97B45")
             },
             new Theme
             {
-                Name = "village", Label = "village", Panel = Px.B("#2B38A8"), Row = Px.B("#3341B5"), Line = Px.B("#FFFFFF"), Ink = Px.B("#FFFFFF"), Soft = Px.B("#AEBEF2"),
-                Accent = Px.B("#FFE27A"), AccentInk = Px.B("#1A1F5C"), Button = Px.B("#18206E"), Time = Px.B("#FFD36B"),
-                Note = Px.B("#2B38A8"), Shade = Px.B("#232E96"), Chip = Px.B("#18206E"), Sky = Px.B("#6DB94A"), Grass = Px.B("#9A9A9A"),
-                Dark = Px.B("#0E1340"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#1E2A8C"), TrailHalo = Px.B("#FFFFFF"),
+                // The night skin: night #232946, card #2F3760, ink #F5EFE6.
+                Name = "village", Label = "village", Panel = Px.B("#232946"), Row = Px.B("#2F3760"), Line = Px.B("#F5EFE6"), Ink = Px.B("#F5EFE6"), Soft = Px.B("#A9AECB"),
+                Accent = Px.B("#FFE27A"), AccentInk = Px.B("#232946"), Button = Px.B("#1A1E36"), Time = Px.B("#FFD36B"),
+                Note = Px.B("#232946"), Shade = Px.B("#1F2440"), Chip = Px.B("#1A1E36"), Sky = Px.B("#6DB94A"), Grass = Px.B("#9A9A9A"),
+                Dark = Px.B("#12152A"), Shine = Px.B("#F5EFE6"), TrailInk = Px.B("#2F3760"), TrailHalo = Px.B("#F5EFE6"),
                 WoodDark = Px.B("#2C150E"), WoodHi = Px.B("#C97C48"), WoodMid = Px.B("#B46A3E"), WoodLo = Px.B("#8F4F2D")
             }
         };
@@ -362,15 +363,15 @@ namespace Dora
     /// <summary>The village box: dark, white and dark rings with rounded corners, round a blue that darkens downwards.</summary>
     public class RpgBox : ArtBox
     {
-        static readonly Brush[] Bands = { Px.B("#3A4BC8"), Px.B("#3343BC"), Px.B("#2D3BB0"), Px.B("#2834A3"), Px.B("#232E96") };
-        static readonly Brush White = Px.B("#FFFFFF");
-        // The top-left corner of the rings: -1 is see-through, 0 the outer dark ring, 1 and 2 the white ring.
+        // Night bands: the card colour at the top, sinking to the night colour at the bottom.
+        static readonly Brush[] Bands = { Px.B("#353E6B"), Px.B("#313965"), Px.B("#2D345C"), Px.B("#282F51"), Px.B("#232946") };
+        // The top-left corner of the rings: -1 is see-through, 0 the outer dark ring, 1 and 2 the light (ink) ring.
         static readonly int[,] Corner = { { -1, -1, 0, 0 }, { -1, 0, 1, 1 }, { 0, 1, 2, 2 }, { 0, 1, 2, 2 } };
 
         public RpgBox(Theme t, Thickness pad) : base(t, pad, 4) { }
         public RpgBox(Thickness pad) : this(Theme.Now, pad) { }
 
-        Brush Ring(int depth) { return depth == 1 || depth == 2 ? White : T.Dark; }
+        Brush Ring(int depth) { return depth == 1 || depth == 2 ? T.Line : T.Dark; }
 
         protected override void Draw(DrawingContext d, int w, int h)
         {
@@ -418,7 +419,7 @@ namespace Dora
         }
     }
 
-    /// <summary>Game-screen words: white letters with a dark edge all round (the hills yard).</summary>
+    /// <summary>Game-screen words in the 16-bit style: white letters, a hard dark drop shadow and a one-screen-pixel edge (the hills yard).</summary>
     public class HudText : FrameworkElement
     {
         string text;
@@ -455,8 +456,7 @@ namespace Dora
 
         protected override void OnRender(DrawingContext d)
         {
-            if (edge != null) Art.Halo(d, text, size, 1, 1, 1, edge, font);
-            Art.Plain(d, text, size, 1, 1, ink, font);
+            Art.EdgedText(d, text, size, 1, 1, 1, ink, edge, font);
         }
     }
 
@@ -587,7 +587,7 @@ namespace Dora
         /// <summary>The white pointing hand of the village look, 12x8.</summary>
         public static PatternView Hand(Theme t)
         {
-            return Art.Picture(Art.Hand, new Dictionary<char, Brush> { { 'O', t.Dark }, { 'X', White } });
+            return Art.Picture(Art.Hand, new Dictionary<char, Brush> { { 'O', t.Dark }, { 'X', t.Village ? t.Ink : White } });
         }
 
         /// <summary>
@@ -1169,6 +1169,30 @@ namespace Dora
             for (int i = -thick; i <= thick; i++)
                 for (int j = -thick; j <= thick; j++)
                     if (i != 0 || j != 0) d.DrawText(back, new Point(Px.Snap(x + i), Px.Snap(y + j)));
+        }
+
+        /// <summary>
+        /// The 16-bit letter style that goes under text: a hard drop shadow "drop" art pixels down and to the right, and an
+        /// edge only one screen pixel thin all round, both in "edge". Draw the letters themselves over it with Plain.
+        /// It stays inside the same room as a Halo of "drop" art pixels.
+        /// </summary>
+        public static void Edged(DrawingContext d, string text, double size, double x, double y, int drop, Brush edge, FontFamily font)
+        {
+            FormattedText back = Letters(text, size, edge, font);
+            double left = Px.Snap(x), top = Px.Snap(y), one = 1 / Px.Dpi;
+            // The shadow, solid: one copy per screen pixel down the diagonal, so even a thin stroke leaves no gap.
+            int steps = Math.Max(1, (int)Math.Round(drop * Px.U * Px.Dpi));
+            for (int k = 1; k <= steps; k++) d.DrawText(back, new Point(left + k * one, top + k * one));
+            for (int i = -1; i <= 1; i++)
+                for (int j = -1; j <= 1; j++)
+                    if (i != 0 || j != 0) d.DrawText(back, new Point(left + i * one, top + j * one));
+        }
+
+        /// <summary>Edged letters, then the letters themselves in "ink".</summary>
+        public static void EdgedText(DrawingContext d, string text, double size, double x, double y, int drop, Brush ink, Brush edge, FontFamily font)
+        {
+            if (edge != null) Edged(d, text, size, x, y, drop, edge, font);
+            Plain(d, text, size, x, y, ink, font);
         }
     }
 

@@ -40,7 +40,7 @@ namespace Dora
         static readonly Brush Ink = Px.B("#3B2114"), Faded = Px.B("#7A5838"), Rust = Px.B("#A4421E"), Brown = Px.B("#70492C"),
             PlankInk = Px.B("#2C150E"), PlankLit = Px.B("#FFF3DC"),
             Cream = Px.B("#F6E7C1"), SignInk = Px.B("#3A1A10"), SignLight = Px.B("#F7CF97"), PhotoEdge = Px.B("#5A3A22"),
-            White = Px.B("#FFFFFF"), Trough = Px.B("#0E1340"), Green = Px.B("#5DBB46"), GreenHi = Px.B("#8EE06A");
+            Ivory = Px.B("#F5EFE6"), Trough = Px.B("#12152A"), Green = Px.B("#8CC47A"), GreenHi = Px.B("#B3DA8C");
 
         // ---- little pixel pictures ----
         static readonly string[] LeftArrow = { "...X", "..XX", ".XXX", "XXXX", ".XXX", "..XX", "...X" };
@@ -852,23 +852,23 @@ namespace Dora
         /// <summary>The room inside the menu window, between its padding.</summary>
         const int Inner = Wide - 8 - 12;
 
-        /// <summary>A section title in gold with a white line under it.</summary>
+        /// <summary>A section title in gold with an ink line under it.</summary>
         static FrameworkElement Title(Theme t, string text)
         {
             StackPanel s = new StackPanel();
             TextBlock w = Words(t, text, t.Accent);
             w.HorizontalAlignment = HorizontalAlignment.Left;
             s.Children.Add(w);
-            s.Children.Add(new Border { Height = Px.U, Background = White, Margin = Px.T(0, 1, 0, 0) });
+            s.Children.Add(new Border { Height = Px.U, Background = Ivory, Margin = Px.T(0, 1, 0, 0) });
             return s;
         }
 
-        /// <summary>Where two parts of the menu window meet: the window's own dark-white-dark edge, run across it.</summary>
+        /// <summary>Where two parts of the menu window meet: the window's own dark-ink-dark edge, run across it.</summary>
         static FrameworkElement Seam(Theme t)
         {
             StackPanel s = new StackPanel { Margin = Px.T(-7, 5, -7, 5) };
             s.Children.Add(new Border { Height = Px.U, Background = t.Dark });
-            s.Children.Add(new Border { Height = Px.S(2), Background = White });
+            s.Children.Add(new Border { Height = Px.S(2), Background = Ivory });
             s.Children.Add(new Border { Height = Px.U, Background = t.Dark });
             return s;
         }
@@ -1006,7 +1006,7 @@ namespace Dora
                 grow = new RpgBox(t, new Thickness(0)) { VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed, IsHitTestVisible = false };
                 line = new Border
                 {
-                    Height = Px.S(4), Background = White, BorderBrush = t.Dark, BorderThickness = new Thickness(Px.U),
+                    Height = Px.S(4), Background = Ivory, BorderBrush = t.Dark, BorderThickness = new Thickness(Px.U),
                     VerticalAlignment = VerticalAlignment.Top, Visibility = Visibility.Collapsed, IsHitTestVisible = false
                 };
                 Holder.Children.Add(box);
@@ -1199,7 +1199,7 @@ namespace Dora
             Canvas.SetTop(e, Px.S(y));
         }
 
-        /// <summary>Today's progress: a dark trough with a white rim, and a green fill.</summary>
+        /// <summary>Today's progress: a dark trough with an ink rim, and a green fill.</summary>
         class Bar : FrameworkElement
         {
             readonly double part;
@@ -1216,8 +1216,8 @@ namespace Dora
                 if (w < 6 || h < 5) return;
                 Fill(d, Theme.Get("village").Dark, 1, 0, w - 2, h);
                 Fill(d, Theme.Get("village").Dark, 0, 1, w, h - 2);
-                Fill(d, White, 2, 1, w - 4, h - 2);
-                Fill(d, White, 1, 2, w - 2, h - 4);
+                Fill(d, Ivory, 2, 1, w - 4, h - 2);
+                Fill(d, Ivory, 1, 2, w - 2, h - 4);
                 Fill(d, Trough, 2, 2, w - 4, h - 4);
                 int fill = (int)Math.Round((w - 4) * part);
                 Fill(d, Green, 2, 2, fill, h - 4);

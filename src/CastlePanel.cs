@@ -27,8 +27,8 @@ namespace Dora
 
         // ---- colours ----
         static readonly Brush White = Px.B("#FFFFFF"), Edge = Px.B("#2E1C10"), Gold = Px.B("#FCE760"),
-            Faded = Px.B("#CFC4BE"), FadedGold = Px.B("#CDBE7E"),       // a done task: the same letters, gone quiet
-            Cream = Px.B("#F7E3C0"), Stone = Px.B("#8F8A83"), StoneEdge = Px.B("#4A4540");
+            Faded = Px.B("#A88B67"), FadedGold = Px.B("#BE9A4E"),       // a done task: the same letters, sunk into the beige
+            Cream = Px.B("#F7E3C0"), Stone = Px.B("#AA8E6B");
 
         static readonly string[] UpArrow = { "....O....", "...OXO...", "..OXXXO..", ".OXXXXXO.", "OXXXXXXXO", "OOOOOOOOO" };
         static readonly string[] DownArrow = { "OOOOOOOOO", "OXXXXXXXO", ".OXXXXXO.", "..OXXXO..", "...OXO...", "....O...." };
@@ -1011,7 +1011,7 @@ namespace Dora
         // =====================================================================
 
         /// <summary>
-        /// Arcade capitals in one colour with a dark edge, on whole art pixels. Every letter is "size" wide (8, 16 or 24)
+        /// Arcade capitals in one colour in the 16-bit style (a hard dark drop shadow and a one-screen-pixel edge), on whole art pixels. Every letter is "size" wide (8, 16 or 24)
         /// and the capitals stand 7/8 of that; lines are size + 2 apart.
         /// </summary>
         public class Words : FrameworkElement
@@ -1060,8 +1060,7 @@ namespace Dora
                 for (int i = 0; i < lines.Length; i++)
                 {
                     double y = thick + i * (size + 2);
-                    if (edge != null) Art.Halo(d, lines[i], size, thick, y, thick, edge, Px.Arcade);
-                    Art.Plain(d, lines[i], size, thick, y, ink, Px.Arcade);
+                    Art.EdgedText(d, lines[i], size, thick, y, Math.Max(1, thick), ink, edge, Px.Arcade);
                 }
             }
         }
@@ -1106,8 +1105,7 @@ namespace Dora
                 bool empty = text == "";
                 string show = empty ? hint : text.ToUpperInvariant();
                 Brush b = empty ? soft : ink;
-                Art.Halo(d, show, 8, x + 1, y + 1, 1, edge, Px.Arcade);
-                Art.Plain(d, show, 8, x + 1, y + 1, b, Px.Arcade);
+                Art.EdgedText(d, show, 8, x + 1, y + 1, 1, b, edge, Px.Arcade);
             }
         }
     }
