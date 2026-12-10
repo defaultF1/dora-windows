@@ -103,7 +103,9 @@ namespace Dora
         public bool Hush { get; set; }              // no bark out loud when Dora arrives
 
         /// <summary>The break-walk sign's words until changed in options (at most 24 letters, the width of the castle's field).</summary>
-        public const string WalkWords = "walkies! time to stretch";
+        public const string WalkWords = "Walkies! Time to stretch";
+        /// <summary>The words before they were written in sentence case: changed to WalkWords when read.</summary>
+        public const string OldWalkWords = "walkies! time to stretch";
 
         public Data()
         {
@@ -140,6 +142,8 @@ namespace Dora
                 File.Copy(FilePath, FilePath + ".broken", true);
                 Data = new Data();
             }
+            // The break-walk words from before sentence case.
+            if (Data.BreakText == Data.OldWalkWords) Data.BreakText = Data.WalkWords;
             // One-off tasks finished over a week ago are dropped.
             string cutoff = TaskItem.Key(DateTime.Today.AddDays(-7));
             Data.Tasks.RemoveAll(delegate(TaskItem t)

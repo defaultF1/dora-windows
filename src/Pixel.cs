@@ -79,7 +79,7 @@ namespace Dora
         {
             new Theme
             {
-                Name = "hills", Label = "hills", Panel = Px.B("#F3E7CF"), Row = Px.B("#E9D8B4"), Line = Px.B("#5A3A22"), Ink = Px.B("#3A2414"), Soft = Px.B("#5A3A22"),
+                Name = "hills", Label = "Hills", Panel = Px.B("#F3E7CF"), Row = Px.B("#E9D8B4"), Line = Px.B("#5A3A22"), Ink = Px.B("#3A2414"), Soft = Px.B("#5A3A22"),
                 Accent = Px.B("#5CB83C"), AccentInk = Px.B("#FFFFFF"), Button = Px.B("#FFF8EA"), Time = Px.B("#C2541B"),
                 Note = Px.B("#DDA46A"), Shade = Px.B("#B97B45"), Chip = Px.B("#F7E7C4"), Sky = Px.B("#9DD3F5"), Grass = Px.B("#8CC47A"),
                 Dark = Px.B("#2E1C10"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#3A2414"), TrailHalo = Px.B("#FFF8EA"),
@@ -88,7 +88,7 @@ namespace Dora
             new Theme
             {
                 // The night skin: night #232946, card #2F3760, ink #F5EFE6.
-                Name = "village", Label = "village", Panel = Px.B("#232946"), Row = Px.B("#2F3760"), Line = Px.B("#F5EFE6"), Ink = Px.B("#F5EFE6"), Soft = Px.B("#A9AECB"),
+                Name = "village", Label = "Village", Panel = Px.B("#232946"), Row = Px.B("#2F3760"), Line = Px.B("#F5EFE6"), Ink = Px.B("#F5EFE6"), Soft = Px.B("#A9AECB"),
                 Accent = Px.B("#FFE27A"), AccentInk = Px.B("#232946"), Button = Px.B("#1A1E36"), Time = Px.B("#FFD36B"),
                 Note = Px.B("#232946"), Shade = Px.B("#1F2440"), Chip = Px.B("#1A1E36"), Sky = Px.B("#6DB94A"), Grass = Px.B("#9A9A9A"),
                 Dark = Px.B("#12152A"), Shine = Px.B("#F5EFE6"), TrailInk = Px.B("#2F3760"), TrailHalo = Px.B("#F5EFE6"),
@@ -99,17 +99,22 @@ namespace Dora
         /// <summary>The RPG look, where buttons are words with a pointing hand instead of boxes.</summary>
         public bool Village { get { return Name == "village"; } }
 
-        /// <summary>The letters of this look: arcade capitals on hills, Dora Pixel Bold on village.</summary>
-        public FontFamily Font { get { return Village ? (Px.Bold ?? Px.Font) : (Px.Arcade ?? Px.Font); } }
-        /// <summary>Hills writes everything in capitals.</summary>
-        public bool Caps { get { return !Village; } }
-        /// <summary>The usual text size, in art pixels: 8 for the arcade letters (one font pixel per art pixel), 10 for Dora Pixel.</summary>
-        public double TextSize { get { return Village ? 10 : 8; } }
+        /// <summary>The letters of both looks: Dora Pixel Bold, in sentence case (capitals only where a sentence or a name starts).</summary>
+        public FontFamily Font { get { return Px.Bold ?? Px.Font; } }
+        /// <summary>The usual text size, in art pixels: 10, so one font pixel is one art pixel (capitals 7 tall, descenders 2 more).</summary>
+        public double TextSize { get { return 10; } }
         /// <summary>The height of one line of text, in art pixels.</summary>
-        public double LineSize { get { return Village ? 11 : 10; } }
+        public double LineSize { get { return 11; } }
 
-        /// <summary>The words as this look writes them (upper-cased on hills).</summary>
-        public string Cased(string s) { return s == null ? "" : Caps ? s.ToUpperInvariant() : s; }
+        /// <summary>The words as written (no look changes their case any more).</summary>
+        public string Cased(string s) { return s ?? ""; }
+
+        /// <summary>What someone typed, with its first letter a capital, so a list reads in sentence case ("buy milk" shows as "Buy milk").</summary>
+        public static string Sentence(string s)
+        {
+            s = (s ?? "").Trim();
+            return s.Length == 0 ? s : char.ToUpper(s[0], System.Globalization.CultureInfo.CurrentCulture) + s.Substring(1);
+        }
 
         /// <summary>A line of words in this look's letters and size.</summary>
         public TextBlock Text(string s, Brush color)
@@ -494,18 +499,16 @@ namespace Dora
             return Clickable(StoneButton(t, text, on), click);
         }
 
-        static readonly Brush Gold = Px.B("#FCE760");
-
         /// <summary>
-        /// The hills button: a small stone plaque (the castle's 9-slice), 18 art pixels tall, with white arcade capitals and
-        /// a dark edge. The main one ("done", "ok") has gold words and a gold coin on its left.
-        /// The words keep 6 pixels clear of each side, so they stay off the rivets in the corners.
+        /// The hills button: a small stone plaque (the castle's 9-slice), 20 art pixels tall, with dark words on the beige
+        /// stone. The main one ("Done", "OK") has a gold coin on its left. The words keep 7 pixels clear of each side, so
+        /// they stay off the rivets in the corners.
         /// </summary>
         static FrameworkElement StoneButton(Theme t, string text, bool on)
         {
             string s = t.Cased(text);
-            int span = s.Length == 0 ? 0 : s.Length * 8 - 1;
-            int from = on ? 20 : 6, w = from + span + 6, h = 18;
+            int span = s.Length == 0 ? 0 : Math.Max(0, (int)Math.Round(Art.Letters(s, 10, StoneInk, t.Font).Width / Px.U) - 1);
+            int from = on ? 21 : 7, w = from + span + 7, h = 20;
             Canvas c = new Canvas { Width = Px.S(w), Height = Px.S(h), Background = Brushes.Transparent };
             FrameworkElement plaque = Looks.Nine("castle_plaque.png", new Thickness(6, 5, 6, 5), w, h, null);
             c.Children.Add(plaque);
@@ -513,16 +516,18 @@ namespace Dora
             {
                 FrameworkElement coin = Looks.Image("castle_coin.png");
                 Canvas.SetLeft(coin, Px.S(5));
-                Canvas.SetTop(coin, Px.S(3));
+                Canvas.SetTop(coin, Px.S(4));
                 c.Children.Add(coin);
             }
-            // HudText draws its glyphs one pixel in from its corner (the edge goes round them).
-            HudText words = new HudText(text, t, on ? Gold : White, t.Dark, 8);
+            // HudText draws its line box one pixel in from its corner, and the capitals start a pixel below the line box's top.
+            HudText words = new HudText(text, t, StoneInk, null, 10);
             Canvas.SetLeft(words, Px.S(from - 1));
-            Canvas.SetTop(words, Px.S(5 - 1));
+            Canvas.SetTop(words, Px.S(6 - 2));
             c.Children.Add(words);
             return c;
         }
+
+        static readonly Brush StoneInk = Px.B("#3A2414");
 
         /// <summary>A button that fills the width it is given, with its words in the middle (the page tabs). 17 art pixels tall.</summary>
         public static FrameworkElement Wide(string text, bool on, Action click)
@@ -966,6 +971,8 @@ namespace Dora
     {
         public static BitmapSource Idle, Hold, Celebrate, Photo;
         public static BitmapSource[] Walk;
+        /// <summary>The walk drawings at the scale of the sitting ones (walk_big.png, Scale2x of walk.png), for the sign scenes.</summary>
+        public static BitmapSource[] Tow;
 
         public static void Load()
         {
@@ -973,14 +980,21 @@ namespace Dora
             Hold = Read("hold.png");
             Celebrate = Read("celebrate.png");
             Photo = Read("photo.jpg");
-            BitmapSource strip = Read("walk.png");
-            Walk = new BitmapSource[4];
+            Walk = Frames(Read("walk.png"));
+            Tow = File.Exists(Path.Combine(Px.Root, "character", "walk_big.png")) ? Frames(Read("walk_big.png")) : Walk;
+        }
+
+        /// <summary>A strip of four drawings side by side, cut apart.</summary>
+        static BitmapSource[] Frames(BitmapSource strip)
+        {
+            BitmapSource[] f = new BitmapSource[4];
             int w = strip.PixelWidth / 4;
             for (int i = 0; i < 4; i++)
             {
-                Walk[i] = new CroppedBitmap(strip, new Int32Rect(i * w, 0, w, strip.PixelHeight));
-                Walk[i].Freeze();
+                f[i] = new CroppedBitmap(strip, new Int32Rect(i * w, 0, w, strip.PixelHeight));
+                f[i].Freeze();
             }
+            return f;
         }
 
         static BitmapSource Read(string name)

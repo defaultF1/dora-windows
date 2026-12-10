@@ -56,7 +56,7 @@ namespace Dora
         }
 
         // Openers that fit a sign she has just towed over.
-        static readonly string[] Openers = { "fetched this for you:", "sniffed this out:", "hauled this over:", "brought you this:", "ears up, it's time:" };
+        static readonly string[] Openers = { "Fetched this for you:", "Sniffed this out:", "Hauled this over:", "Brought you this:", "Ears up, it's time:" };
 
         protected override void BuildSign()
         {
@@ -73,7 +73,7 @@ namespace Dora
             {
                 // Like a game's dialogue: the speaker's name in gold, the time on the right of it.
                 Grid head = new Grid();
-                TextBlock name = t.Text("DORA", t.Accent);
+                TextBlock name = t.Text("Dora", t.Accent);
                 name.HorizontalAlignment = HorizontalAlignment.Left;
                 TextBlock clock = t.Text(time, t.Time);
                 clock.HorizontalAlignment = HorizontalAlignment.Right;
@@ -81,22 +81,26 @@ namespace Dora
                 head.Children.Add(name);
                 head.Children.Add(clock);
                 body.Children.Add(head);
-                if (opener != null) body.Children.Add(Line(t, opener, t.Ink));
+                if (opener != null) body.Children.Add(Line(t, opener, t.Soft));
             }
             else if (opener != null) body.Children.Add(Line(t, opener, t.Soft));
+            // Each task on its own bulleted line, wrapped lines indented under the first, so one task never runs into the next.
             for (int i = 0; i < items.Count && i < 5; i++)
-                body.Children.Add(Line(t, items[i].Say ?? items[i].Task.Text.Trim(), t.Ink));
+            {
+                if (items[i].Say != null) body.Children.Add(Line(t, items[i].Say, t.Ink));
+                else body.Children.Add(Bullet(t, Theme.Sentence(items[i].Task.Text), t.Ink, t.Village ? t.Accent : HillsDot));
+            }
             if (items.Count > 5) body.Children.Add(Line(t, "+ " + (items.Count - 5) + " more", t.Soft));
 
             // "done" does just what clicking Dora does; the rest put the task off.
             FrameworkElement[] chips = Saying
-                ? new[] { Ui.Button("ok", true, Done) }
+                ? new[] { Ui.Button("OK", true, Done) }
                 : new[]
                 {
-                    Ui.Button("done", true, Done),
+                    Ui.Button("Done", true, Done),
                     Ui.Button("10 min", false, delegate { Later(DateTime.Now.AddMinutes(10)); }),
                     Ui.Button("1 hour", false, delegate { Later(DateTime.Now.AddHours(1)); }),
-                    Ui.Button(Evening.Date == DateTime.Today ? "tonight" : "tomorrow", false, delegate { Later(Evening); })
+                    Ui.Button(Evening.Date == DateTime.Today ? "Tonight" : "Tomorrow", false, delegate { Later(Evening); })
                 };
             // A village choice already starts with room for the pointing hand, so it needs less of a gap.
             StackPanel buttons = Ui.Row(rpg ? 2 : 3, chips);
@@ -118,11 +122,30 @@ namespace Dora
             return line;
         }
 
+        static readonly Brush HillsDot = Px.B("#A4421E");
+
+        /// <summary>A task: a little square in the look's accent colour, then the words, wrapping under themselves.</summary>
+        static FrameworkElement Bullet(Theme t, string text, Brush ink, Brush dot)
+        {
+            DockPanel row = new DockPanel { HorizontalAlignment = HorizontalAlignment.Left, LastChildFill = true, Margin = Px.T(0, 2, 0, 0) };
+            PatternView mark = Art.Picture(new[] { "XXX", "XXX", "XXX" }, new Dictionary<char, Brush> { { 'X', dot } });
+            mark.VerticalAlignment = VerticalAlignment.Top;
+            mark.Margin = Px.T(1, 4, 4, 0);
+            DockPanel.SetDock(mark, Dock.Left);
+            row.Children.Add(mark);
+            TextBlock line = t.Text(text, ink);
+            line.TextWrapping = TextWrapping.Wrap;
+            line.MaxWidth = Px.S(170 - 8);
+            line.HorizontalAlignment = HorizontalAlignment.Left;
+            row.Children.Add(line);
+            return row;
+        }
+
         /// <summary>First run: "which look do you like?", with the two looks to click. Always on the default (hills) sign.</summary>
         void BuildQuestion(Theme t)
         {
             StackPanel body = new StackPanel();
-            TextBlock ask = t.Text("hi! i'm dora. which look do you like?", t.Ink);
+            TextBlock ask = t.Text("Hi! I'm Dora. Which look do you like?", t.Ink);
             ask.TextWrapping = TextWrapping.Wrap;
             ask.MaxWidth = Px.S(196);
             ask.HorizontalAlignment = HorizontalAlignment.Left;

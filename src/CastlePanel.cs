@@ -12,9 +12,10 @@ namespace Dora
     /// <summary>
     /// The hills panel: a brick castle standing on the taskbar. Its towers and roofs are castle_top.png, the wall
     /// castle_wall.png repeated as far down as the contents need, and the plinth with the gate castle_base.png.
-    /// Inside the wall: Dora's yard through an arched window, the day, the tasks on stone plaques, a wooden sign
-    /// to write a new one, and three brick blocks at the bottom left to change page.
-    /// Everything is in art pixels; all words are arcade capitals.
+    /// Inside the wall: Dora's yard through an arched window, then beige stone cards: the day as a heading, the tasks,
+    /// a wooden sign to write a new one with its when / repeat card, and three brick blocks at the bottom left to change page.
+    /// Everything is in art pixels. Words are Dora Pixel Bold in sentence case, dark on the beige stone (light with a dark
+    /// edge only on wood): a big heading, dark words for what matters, a muted brown for what explains it, red for repeats.
     /// </summary>
     public class CastlePanel : ILookPanel
     {
@@ -26,9 +27,23 @@ namespace Dora
         const int ArchY = 58;                                          // the arched window, just under the battlements
 
         // ---- colours ----
-        static readonly Brush White = Px.B("#FFFFFF"), Edge = Px.B("#2E1C10"), Gold = Px.B("#FCE760"),
-            Faded = Px.B("#A88B67"), FadedGold = Px.B("#BE9A4E"),       // a done task: the same letters, sunk into the beige
-            Cream = Px.B("#F7E3C0"), Stone = Px.B("#AA8E6B");
+        static readonly Brush White = Px.B("#FFFFFF"), Edge = Px.B("#2E1C10"), Cream = Px.B("#F7E3C0"), Stone = Px.B("#AA8E6B"),
+            Ink = Px.B("#3A2414"),          // words that matter, on the beige stone
+            Muted = Px.B("#7A5838"),        // words that explain: labels, the date under the heading
+            Red = Px.B("#A63A26"),          // repeats and the countdown while it runs
+            Faded = Px.B("#9C7D5A");        // a done task: the same words, struck through and sunk into the beige
+
+        // ---- words ----
+        const double Body = 10, Big = 20, Huge = 30;    // Dora Pixel Bold: capitals 7, 14 or 21 art pixels tall
+        const int Gap = 3;                              // between two cards
+
+        // Arrows in dark ink, for the beige stone: 4x7 by a line of words, 6x11 by the heading.
+        static readonly string[] Back = { "...X", "..XX", ".XXX", "XXXX", ".XXX", "..XX", "...X" };
+        static readonly string[] On = { "X...", "XX..", "XXX.", "XXXX", "XXX.", "XX..", "X..." };
+        static readonly string[] BigBack = { ".....X", "....XX", "...XXX", "..XXXX", ".XXXXX", "XXXXXX", ".XXXXX", "..XXXX", "...XXX", "....XX", ".....X" };
+        static readonly string[] BigOn = { "X.....", "XX....", "XXX...", "XXXX..", "XXXXX.", "XXXXXX", "XXXXX.", "XXXX..", "XXX...", "XX....", "X....." };
+
+        static PatternView Pic(string[] rows, Brush ink) { return Art.Picture(rows, new Dictionary<char, Brush> { { 'X', ink } }); }
 
         static readonly string[] UpArrow = { "....O....", "...OXO...", "..OXXXO..", ".OXXXXXO.", "OXXXXXXXO", "OOOOOOOOO" };
         static readonly string[] DownArrow = { "OOOOOOOOO", "OXXXXXXXO", ".OXXXXXO.", "..OXXXO..", "...OXO...", "....O...." };
@@ -114,18 +129,23 @@ namespace Dora
             return new Canvas { Width = Px.S(w), Height = Px.S(h), Background = Brushes.Transparent };
         }
 
-        /// <summary>Words left to right from x, with the glyphs starting at x (the dark edge sits one pixel outside).</summary>
-        static Words Say(Canvas c, string text, double x, double y, Brush ink)
+        /// <summary>Words left to right from x, with the top of their capitals at y. With an edge (on wood) it sits one pixel outside.</summary>
+        static Words Say(Canvas c, string text, double x, double y, Brush ink, Brush edge = null, double size = Body)
         {
-            Words w = new Words(text, 8, ink, Edge, 1);
-            Put(c, w, x - 1, y - 1);
+            int thick = edge == null ? 0 : 1;
+            Words w = new Words(text, size, ink, edge, thick);
+            Put(c, w, x - thick, y - thick);
             return w;
         }
 
-        /// <summary>The width of a line of arcade letters, from the first glyph pixel to the last.</summary>
-        static int Span(string s) { return s.Length == 0 ? 0 : s.Length * 8 - 1; }
+        /// <summary>The same, in the middle of a run "w" wide that starts at x.</summary>
+        static Words Centre(Canvas c, string text, double x, double w, double y, Brush ink, Brush edge = null, double size = Body)
+        {
+            return Say(c, text, x + Math.Floor((w - Span(text, size)) / 2), y, ink, edge, size);
+        }
 
-        static string Up(string s) { return (s ?? "").ToUpperInvariant(); }
+        /// <summary>The width of a line of words, from the first glyph pixel to the last, in art pixels.</summary>
+        static int Span(string s, double size = Body) { return Words.Wide(s, size); }
 
         // ---- the yard window ----
 
@@ -195,14 +215,13 @@ namespace Dora
 
         // ---- the parts every page shares ----
 
-        /// <summary>PAWS x4 on the stone plaque on the battlements: the paws earned this week (8 letters fit).</summary>
+        /// <summary>"Paws ×4" on the stone plaque on the battlements: the paws earned this week.</summary>
         void PawsWords()
         {
             int n = Math.Min(p.WeekPaws, 99);
-            string s = "PAWS x" + n;
-            int x = PawsFace.X + (PawsFace.Width - Span(s) + 1) / 2, y = PawsFace.Y + 2;
-            Words w = new Words(s, 8, White, Edge, 1);
-            Add(w, x - 1, y - 1);
+            string s = "Paws ×" + n;
+            int x = PawsFace.X + (PawsFace.Width - Span(s) + 1) / 2, y = PawsFace.Y + 3;
+            Add(new Words(s, Body, Ink, null, 0), x, y);
         }
 
         /// <summary>The three brick blocks on the plinth: gear (settings), scroll (the list), hourglass (focus). The page on show is lit.</summary>
@@ -249,7 +268,7 @@ namespace Dora
 
         // ---- lists too long for the screen ----
 
-        const int MoreH = 12;   // a "▲ 3 MORE" line: 9 tall with its edge, then 3 of air
+        const int MoreH = 15;   // a "▲ 3 more" tag: a little stone plaque 13 tall, then 2 of air
 
         /// <summary>
         /// Puts rows one under another from y, "gap" apart. If they need more than "room", only the rows that fit show,
@@ -285,7 +304,7 @@ namespace Dora
                 for (int i = from; i < from + k; i++) { Put(area, rows[i], 0, at); at += hs[i] + gap; }
                 if (from > 0) Put(area, MoreLine(true, from), 0, 0);
                 int below = n - from - k;
-                if (below > 0) Put(area, MoreLine(false, below), 0, room - 9);
+                if (below > 0) Put(area, MoreLine(false, below), 0, room - 13);
             };
             int spun = 0;
             area.MouseWheel += delegate(object s, MouseWheelEventArgs e)
@@ -307,6 +326,9 @@ namespace Dora
             return room;
         }
 
+        /// <summary>The height of the tallest of these rows, in art pixels.</summary>
+        static int Tallest(List<FrameworkElement> rows) { return rows.Max(r => (int)Math.Round(r.Height / Px.U)); }
+
         /// <summary>How many rows show from row "from": all the rest if they fit, otherwise as many as fit above the "▼ MORE" line.</summary>
         static int Fit(int[] hs, int gap, int room, int from)
         {
@@ -324,15 +346,17 @@ namespace Dora
             return Math.Max(1, k);
         }
 
-        /// <summary>"▲ 3 MORE" or "▼ 3 MORE", white with the dark edge, in the middle of the room.</summary>
+        /// <summary>"▲ 3 more" or "▼ 3 more" on a little stone plaque in the middle of the room.</summary>
         static Canvas MoreLine(bool up, int count)
         {
-            string s = count + " MORE";
-            Canvas line = Box(Room, 9);
+            string s = count + " more";
+            int w = 7 + 9 + 4 + Span(s) + 7;
+            Canvas line = Box(Room, 13);
             line.IsHitTestVisible = false;
-            int x = (Room - (9 + 4 + Span(s))) / 2;
-            Put(line, Art.Picture(up ? UpArrow : DownArrow, new Dictionary<char, Brush> { { 'O', Edge }, { 'X', White } }), x, 2);
-            Say(line, s, x + 13, 1, White);
+            Canvas tag = Plaque(w, 13);
+            Put(tag, Art.Picture(up ? UpArrow : DownArrow, new Dictionary<char, Brush> { { 'O', Ink }, { 'X', Ink } }), 7, 4);
+            Say(tag, s, 7 + 9 + 4, 3, Ink);
+            Put(line, tag, (Room - w) / 2, 0);
             return line;
         }
 
@@ -348,24 +372,22 @@ namespace Dora
 
         /// <summary>
         /// "◀ value ▶" in whole art pixels: the arrows step back and on (wrapping round), and the value steps on too.
-        /// The value gets room for the longest one, so the arrows stay put.
+        /// The value gets "val" pixels, room for the longest one (of its row, or of every row on the card, so the arrows
+        /// line up in columns), and stays in the middle of them.
         /// </summary>
-        static Canvas Cycler(Choice c, Brush ink, bool live)
+        static Canvas Cycler(Choice c, Brush ink, bool live, int val)
         {
-            // The left arrow fills x0-6, the value's letters start at x11 (4 clear columns), then 4 clear columns and the right arrow.
-            int chars = c.Values.Max(s => s.Length);
-            int val = chars * 8 - 1;
-            int right = 11 + val + 4;
-            int wide = right + 7;
+            // The left arrow fills x2-5, the value x11 on (5 clear columns each side), then the right arrow, 4 wide, ends the row.
+            int right = 11 + val + 5, wide = right + 4;
             Canvas row = new Canvas { Width = Px.S(wide), Height = Px.S(9) };
             Canvas back = Box(11, 11), on = Box(11, 11), word = Box(val + 4, 11);
-            Put(back, Looks.Image("icon_left.png"), 2, 1);
-            Put(on, Looks.Image("icon_right.png"), 2, 1);
-            string v = Up(c.Text);
+            Put(back, Pic(Back, ink), 4, 2);
+            Put(on, Pic(On, ink), 3, 2);
+            string v = c.Text;
             Say(word, v, 2 + (val - Span(v) + 1) / 2, 2, ink);
             Put(row, back, -2, -1);
             Put(row, word, 9, -1);
-            Put(row, on, right - 2, -1);
+            Put(row, on, right - 3, -1);
             if (live)
             {
                 Click(back, delegate { c.Step(-1); });
@@ -376,22 +398,25 @@ namespace Dora
             return row;
         }
 
+        /// <summary>The room the longest value of any of these needs.</summary>
+        static int ValueRoom(IEnumerable<Choice> cs) { return cs.Max(c => c.Values.Max(v => Span(v))); }
+
         /// <summary>"label ... ◀ value ▶" across w art pixels: the label on the left, the cycler on the right.</summary>
-        static Canvas CyclerRow(Choice c, double w, Brush label, Brush value, bool live)
+        static Canvas CyclerRow(Choice c, double w, Brush label, Brush value, bool live, int val = -1)
         {
             Canvas row = new Canvas { Width = Px.S(w), Height = Px.S(9) };
-            Say(row, Up(c.Label), 1, 1, label);
-            Canvas cyc = Cycler(c, value, live);
+            Say(row, c.Label, 0, 1, label);
+            Canvas cyc = Cycler(c, value, live, val < 0 ? ValueRoom(new[] { c }) : val);
             Put(row, cyc, w - cyc.Width / Px.U, 0);
             return row;
         }
 
-        /// <summary>A text box on a sign: the box itself holds the words and the caret, see-through, and an Echo draws them in arcade capitals.</summary>
+        /// <summary>A text box on a sign: the box itself holds the words and the caret, see-through, and an Echo draws them light with a dark edge.</summary>
         Canvas Writing(TextBox box, string hint, double w)
         {
             Canvas c = new Canvas { Width = Px.S(w), Height = Px.S(10) };
-            box.FontFamily = Px.Arcade;
-            box.FontSize = Px.S(8);
+            box.FontFamily = Words.Face;
+            box.FontSize = Px.S(Body);
             box.Foreground = Brushes.Transparent;
             box.CaretBrush = White;
             box.SelectionBrush = White;
@@ -411,7 +436,7 @@ namespace Dora
             box.Height = Px.S(10);
             box.Cursor = Cursors.IBeam;
             Px.Crisp(box);
-            Echo echo = new Echo(box, Up(hint), White, Cream, Edge);
+            Echo echo = new Echo(box, hint, White, Cream, Edge);
             echo.Width = Px.S(w + 2);
             echo.Height = Px.S(12);
             // The box goes in first, so it is laid out before the echo draws and asks it where the letters go
@@ -439,63 +464,74 @@ namespace Dora
         // The list page
         // =====================================================================
 
+        const int HeadH = 42;   // the heading card: the day (capitals 14 tall), then the date and how it is going
+
         int ListPage(int y)
         {
             bool today = p.IsToday;
+            y += 2;
 
-            // ◀ TODAY, THU 3 DEC ▶, the arrows at the ends of the line.
-            Canvas nav = Box(Room, 11);
-            string day = Up(p.DayText);
-            Say(nav, day, (Room - Span(day) + 1) / 2, 2, White);
-            Canvas back = Box(13, 13), next = Box(13, 13);
-            Put(back, Looks.Image("icon_left.png"), 3, 2);
-            Put(next, Looks.Image("icon_right.png"), 3, 2);
-            Put(nav, back, 3 - 3, 1 - 2);
-            Put(nav, next, Room - 7 - 3, 1 - 2);
-            if (p.CanShift(-1)) Click(back, delegate { p.ShiftDay(-1); }); else back.Opacity = 0.5;
-            if (p.CanShift(1)) Click(next, delegate { p.ShiftDay(1); }); else next.Opacity = 0.5;
-            Add(nav, X0, y + 2);
-            y += 2 + 11;
-
-            // The mood ("2 left today") on its own line, in gold.
-            string mood = Up(p.Mood);
-            Canvas moodLine = Box(Room, 9);
-            Say(moodLine, mood, (Room - Span(mood) + 1) / 2, 1, Gold);
-            Add(moodLine, X0, y + 2);
-            y += 2 + 9 + 3;
+            // The heading: ◀ Today ▶ big, and "Mon 7 Dec · 2 left · 3 paws" under it in muted brown.
+            Canvas head = Plaque(Room, HeadH);
+            Centre(head, p.DayTitle, 0, Room, 7, Ink, null, Big);
+            string sub = p.DayDate + " · " + p.Status;
+            int paws = today ? p.PawsToday : 0;
+            if (paws > 0)
+            {
+                string more = sub + " · " + paws + (paws == 1 ? " paw" : " paws");
+                if (Span(more) <= Room - 40) sub = more;
+            }
+            Centre(head, sub, 0, Room, 27, Muted);
+            // The arrows level with the middle of the heading's capitals (rows 7 to 20), 9 in from each side.
+            Canvas back = Box(12, 15), next = Box(12, 15);
+            Put(back, Pic(BigBack, Ink), 3, 2);
+            Put(next, Pic(BigOn, Ink), 3, 2);
+            Put(head, back, 9 - 3, 8 - 2);
+            Put(head, next, Room - 9 - 6 - 3, 8 - 2);
+            if (p.CanShift(-1)) Click(back, delegate { p.ShiftDay(-1); }); else back.Opacity = 0.35;
+            if (p.CanShift(1)) Click(next, delegate { p.ShiftDay(1); }); else next.Opacity = 0.35;
+            Add(head, X0, y);
+            y += HeadH + Gap;
 
             // Everything ticked off: the real Dora, very proud.
             FrameworkElement photo = today ? p.Reward() : null;
             if (photo != null)
             {
-                Canvas reward = Box(Room, 66);
-                Put(reward, Looks.Nine("castle_plaque.png", new Thickness(6, 5, 6, 5), 0, 0, photo), 0, 0);
-                Say(reward, "YOU DID IT!", 76, 14, Gold);
-                Say(reward, "THE REAL DORA IS", 76, 30, White);
-                Say(reward, "VERY PROUD OF YOU", 76, 40, White);
+                FrameworkElement frame = Looks.Nine("castle_plaque.png", new Thickness(6, 5, 6, 5), 0, 0, photo);
+                frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                int fw = (int)Math.Ceiling(frame.DesiredSize.Width / Px.U - 0.01), fh = (int)Math.Ceiling(frame.DesiredSize.Height / Px.U - 0.01);
+                Canvas reward = Box(Room, fh);
+                Put(reward, frame, 0, 0);
+                int textX = fw + Gap;
+                Canvas words = Plaque(Room - textX, fh);
+                List<string> lines = Wrap("The real Dora is very proud of you", Room - textX - 18, 3);
+                int top = (fh - (14 + 6 + 11 * lines.Count - 4)) / 2;
+                Say(words, "You did it!", 9, top, Red, null, Big);
+                for (int i = 0; i < lines.Count; i++) Say(words, lines[i], 9, top + 20 + 11 * i, Ink);
+                Put(reward, words, textX, 0);
                 Add(reward, X0, y);
-                y += 66 + 4;
+                y += fh + Gap;
             }
 
             IList<TaskItem> tasks = p.Tasks;
             int hang;
             if (tasks.Count == 0)
             {
-                string none = today ? "A FREE DAY! WHAT'S FIRST?" : "NOTHING HERE YET";
-                Canvas line = Box(Room, 9);
-                Say(line, none, (Room - Span(none)) / 2, 1, White);
-                Add(line, X0, y + 2);
-                y += 2 + 9 + 2;
+                Canvas line = Plaque(Room, 22);
+                Centre(line, today ? "A free day! What's first?" : "Nothing here yet", 0, Room, 7, Muted);
+                Add(line, X0, y);
+                y += 22;
                 hang = y;
             }
             else
             {
-                // Below the plaques the page has a fixed height (the sign, the cyclers, the paws line); the plaques get
+                // Below the cards the page has a fixed height (the sign and the when / repeat card); the tasks get
                 // what is left of the screen, and past that they show a few at a time and scroll with the wheel.
                 if (firstsDay != p.Day) { firsts.Remove(PanelWindow.Page.List); firstsDay = p.Day; }
-                int after = 10 + 22 + 4 + 21 + (today ? 13 : 0);
-                int room = Math.Max(22 + 2 * MoreH, Limit() - after - y);
+                int after = 10 + 22 + Gap + FormH;
                 List<FrameworkElement> plaques = tasks.Select(t => (FrameworkElement)TaskPlaque(t)).ToList();
+                // However short the screen, the room holds the tallest plaque between the two "more" tags.
+                int room = Math.Max(Tallest(plaques) + 2 * MoreH, Limit() - after - y);
                 y += Stack(plaques, 2, room, PanelWindow.Page.List, y);
                 hang = y;
             }
@@ -505,39 +541,39 @@ namespace Dora
             int signX = X0 + (Room - signW) / 2, signY = hang + 10;
             Add(Chains(signW - 33, signY + 2 - hang), signX + 14, hang);
             Canvas sign = Sign(signW, 22);
-            Put(sign, Writing(p.NewTask, "new task", signW - 16), 8, 7);
+            Put(sign, Writing(p.NewTask, "New task…", signW - 16), 8, 7);
             Add(sign, signX, signY);
-            y = signY + 22 + 4;
+            y = signY + 22 + Gap;
 
-            // WHEN ◀ IN 15 MIN ▶ and REPEAT ◀ JUST ONCE ▶
-            Add(CyclerRow(p.When, Room - 8, White, Gold, true), X0 + 4, y);
-            Add(CyclerRow(p.Repeat, Room - 8, White, Gold, true), X0 + 4, y + 12);
-            y += 21;
-
-            if (today)
-            {
-                string paws = Up(p.PawsLine);
-                Canvas line = Box(Room, 9);
-                Say(line, paws, (Room - Span(paws)) / 2, 1, Gold);
-                Add(line, X0, y + 4);
-                y += 4 + 9;
-            }
-            return y;
+            // When ◀ In 15 min ▶ and Repeat ◀ Just once ▶, on one card: labels muted on the left, values dark on the right.
+            Canvas form = Plaque(Room, FormH);
+            Choice when = p.When, again = p.Repeat;
+            int vw = ValueRoom(new[] { when, again });
+            Put(form, CyclerRow(when, Room - 18, Muted, Ink, true, vw), 9, 7);
+            Put(form, CyclerRow(again, Room - 18, Muted, Ink, true, vw), 9, 20);
+            Add(form, X0, y);
+            return y + FormH;
         }
 
+        const int FormH = 36;   // two cycler rows, 13 apart, 3 clear above and below their capitals
+
         /// <summary>
-        /// One task on a stone plaque: the coin slot (click to tick it off), the words (two lines at most, faded when done),
-        /// the time on a dark plate, the repeat underneath, and an × at the corner while the mouse is over it.
+        /// One task on a stone plaque, 11 tall a line: the coin slot (click to tick it off), the words (two lines at most; struck through
+        /// and faded when done), the time on a dark plate, the repeat in red underneath, and an × at the corner while the
+        /// mouse is over it.
         /// </summary>
         Canvas TaskPlaque(TaskItem item)
         {
             bool done = p.IsDone(item);
-            List<string> lines = Wrap(Up(item.Text.Trim()), 17, 2);
-            string repeat = Up(p.RepeatText(item));
-            if (repeat.Length > 17 && repeat.StartsWith("BACK ")) repeat = repeat.Substring(5);
-            if (repeat.Length > 17) repeat = Wrap(repeat, 17, 1)[0];
+            string time = p.TimeText(item);
+            int plateW = Span(time) + 10;
+            int textW = Room - 24 - 8 - plateW - 6;
+            List<string> lines = Wrap(Theme.Sentence(item.Text), textW, 2);
+            string repeat = p.RepeatText(item);
+            if (repeat.Length > 0 && Span(repeat) > textW && repeat.StartsWith("Back ")) repeat = Theme.Sentence(repeat.Substring(5));
+            if (repeat.Length > 0 && Span(repeat) > textW) repeat = Wrap(repeat, textW, 1)[0];
             int rows = lines.Count + (repeat != "" ? 1 : 0);
-            int h = 12 + 10 * rows;
+            int h = 11 + 11 * rows;
             Canvas c = Plaque(Room, h);
 
             // The slot: an empty hole, or a gold coin once done (they share an outline, so they swap in place).
@@ -547,17 +583,17 @@ namespace Dora
             if (p.IsToday) Click(slot, delegate { p.Toggle(item); });
             else slot.Opacity = 0.4;
 
-            // The words, 17 letters a line so they never reach the plate. Done: the coin, and the words faded (never struck,
-            // a line through arcade capitals reads as hyphens).
-            for (int i = 0; i < lines.Count; i++) Say(c, lines[i], 24, 8 + 10 * i, done ? Faded : White);
-            if (repeat != "") Say(c, repeat, 24, 8 + 10 * lines.Count, done ? FadedGold : Gold);
+            for (int i = 0; i < lines.Count; i++)
+            {
+                Words w = Say(c, lines[i], 24, 7 + 11 * i, done ? Faded : Ink);
+                w.Strike = done;
+            }
+            if (repeat != "") Say(c, repeat, 24, 7 + 11 * lines.Count, done ? Faded : Red);
 
             // The time on its dark slate plate, level with the first line.
-            string time = p.TimeText(item);
-            int plateW = time.Length * 8 + 6;
-            Canvas plate = Box(plateW, 12);
-            Put(plate, Looks.Nine("castle_plate.png", new Thickness(3, 3, 3, 3), plateW, 12, null), 0, 0);
-            Put(plate, new Words(time, 8, done ? Faded : White, null, 0), 4, 3);
+            Canvas plate = Box(plateW, 13);
+            Put(plate, Looks.Nine("castle_plate.png", new Thickness(3, 3, 3, 3), plateW, 13, null), 0, 0);
+            Say(plate, time, 5, 3, done ? Faded : Cream);
             Put(c, plate, Room - 8 - plateW, 5);
 
             // The × to throw it away, only under the mouse.
@@ -571,54 +607,34 @@ namespace Dora
             return c;
         }
 
-        static string ellipsis;
-
-        /// <summary>"…" when the arcade font has it, otherwise three dots.</summary>
-        static string Ellipsis
-        {
-            get
-            {
-                if (ellipsis != null) return ellipsis;
-                ellipsis = "...";
-                try
-                {
-                    GlyphTypeface g;
-                    if (new Typeface(Px.Arcade, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal).TryGetGlyphTypeface(out g)
-                        && g.CharacterToGlyphMap.ContainsKey(0x2026)) ellipsis = "…";
-                }
-                catch (Exception) { }
-                return ellipsis;
-            }
-        }
-
-        /// <summary>Breaks words into lines of at most "per" letters, at most "most" lines; a cut-off end gets "…".</summary>
-        static List<string> Wrap(string text, int per, int most)
+        /// <summary>Breaks words into lines at most "width" art pixels wide, at most "most" lines; a cut-off end gets "…".</summary>
+        static List<string> Wrap(string text, int width, int most)
         {
             List<string> lines = new List<string>();
             string line = "";
             foreach (string part in text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
             {
                 string word = part;
-                while (word.Length > per)
+                string longer = line == "" ? word : line + " " + word;
+                if (Span(longer) <= width) { line = longer; continue; }
+                if (line != "") { lines.Add(line); line = ""; }
+                // A word wider than a line is cut where the line ends.
+                while (Span(word) > width)
                 {
-                    // A word longer than a line is cut where the line ends.
-                    int room = line == "" ? per : per - line.Length - 1;
-                    if (room < 3) { lines.Add(line); line = ""; room = per; }
-                    lines.Add((line == "" ? "" : line + " ") + word.Substring(0, room));
-                    line = "";
-                    word = word.Substring(room);
+                    int cut = word.Length - 1;
+                    while (cut > 1 && Span(word.Substring(0, cut)) > width) cut--;
+                    lines.Add(word.Substring(0, cut));
+                    word = word.Substring(cut);
                 }
-                if (line == "") line = word;
-                else if (line.Length + 1 + word.Length <= per) line += " " + word;
-                else { lines.Add(line); line = word; }
+                line = word;
             }
             if (line != "" || lines.Count == 0) lines.Add(line);
             if (lines.Count <= most) return lines;
-            List<string> cut = lines.Take(most).ToList();
-            string last = cut[most - 1], end = Ellipsis;
-            if (last.Length + end.Length > per) last = last.Substring(0, per - end.Length).TrimEnd();
-            cut[most - 1] = last + end;
-            return cut;
+            List<string> keep = lines.Take(most).ToList();
+            string last = keep[most - 1];
+            while (last.Length > 0 && Span(last + "…") > width) last = last.Substring(0, last.Length - 1).TrimEnd();
+            keep[most - 1] = last + "…";
+            return keep;
         }
 
         // =====================================================================
@@ -628,46 +644,28 @@ namespace Dora
         int FocusPage(int y)
         {
             bool on = p.Focusing;
-            // The big countdown, 24 art pixels tall, kept up to date while it runs.
-            string clock = p.FocusClock;
-            Words big = new Words(clock, 24, on ? Gold : White, Edge, 2);
-            int wide = clock.Length * 24 - 3;
-            Add(big, X0 + (Room - wide) / 2 - 2, y + 4);
+            y += 2;
+            // One card: the countdown big (red while it runs), what it is for under it, then how long.
+            List<string> hint = Wrap(p.FocusHint, Room - 18, 2);
+            int hintY = 7 + 21 + 6, lengthY = hintY + 11 * hint.Count + 5;
+            int cardH = lengthY + 1 + 7 + 2 + 6;
+            Canvas card = Plaque(Room, cardH);
+            Words big = Centre(card, p.FocusClock, 0, Room, 7, on ? Red : Ink, null, Huge);
             p.EveryTick(delegate { big.Text = p.FocusClock; });
-            y += 4 + 25 + 5;
+            for (int i = 0; i < hint.Count; i++) Centre(card, hint[i], 0, Room, hintY + 11 * i, Muted);
+            Put(card, CyclerRow(p.FocusLength, Room - 18, Muted, Ink, !on), 9, lengthY);
+            Add(card, X0, y);
+            y += cardH + Gap;
 
-            Canvas length = Plaque(Room, 22);
-            Put(length, CyclerRow(p.FocusLength, Room - 16, White, Gold, !on), 8, 7);
-            Add(length, X0, y);
-            y += 22 + 5;
-
-            // START with the play block, or STOP with a square.
-            string word = on ? "STOP" : "START";
-            int groupW = 22 + 5 + Span(word);
-            Canvas go = Box(groupW, 22);
-            Put(go, Looks.Image("castle_block.png"), 0, 0);
-            if (on) Put(go, new PatternView(StopIcon, new Dictionary<char, Brush> { { 'O', Edge }, { 'X', White } }), 6, 6);
-            else Put(go, Looks.Image("icon_play.png"), 4, 4);
-            Say(go, word, 27, 8, White);
-            Click(go, delegate { if (p.Focusing) p.StopFocus(); else p.StartFocus(); });
-            Add(go, X0 + (Room - groupW) / 2, y);
-            y += 22 + 5;
-
-            List<string> hint = Wrap(Up(p.FocusHint), 26, 2);
-            for (int i = 0; i < hint.Count; i++)
-            {
-                Canvas line = Box(Room, 9);
-                Say(line, hint[i], (Room - Span(hint[i])) / 2, 1, White);
-                Add(line, X0, y + i * 10);
-            }
-            return y + hint.Count * 10;
+            // Start (a play arrow) or Stop (a square), a stone button the width of the card.
+            FrameworkElement go = Button(on ? "Stop" : "Start", Room, on ? StopIcon : PlayIcon,
+                delegate { if (p.Focusing) p.StopFocus(); else p.StartFocus(); });
+            Add(go, X0, y);
+            return y + 22;
         }
 
-        static readonly string[] StopIcon =
-        {
-            "OOOOOOOOOO", "OXXXXXXXXO", "OXXXXXXXXO", "OXXXXXXXXO", "OXXXXXXXXO",
-            "OXXXXXXXXO", "OXXXXXXXXO", "OXXXXXXXXO", "OXXXXXXXXO", "OOOOOOOOOO"
-        };
+        static readonly string[] StopIcon = { "XXXXXXX", "XXXXXXX", "XXXXXXX", "XXXXXXX", "XXXXXXX", "XXXXXXX", "XXXXXXX" };
+        static readonly string[] PlayIcon = { "XX.....", "XXXX...", "XXXXXX.", "XXXXXXX", "XXXXXX.", "XXXX...", "XX....." };
 
         // =====================================================================
         // The settings page
@@ -675,71 +673,74 @@ namespace Dora
 
         int SettingsPage(int y)
         {
-            y += 3;
-            // LOOK: the two looks to pick from, side by side.
+            y += 2;
+            // Look: the two looks to pick from, side by side.
             List<FrameworkElement> picks = new List<FrameworkElement>();
             foreach (Theme look in Theme.All)
             {
                 Theme pick = look;
-                FrameworkElement f = Ui.LookPick(pick, Store.Data.Look == pick.Name, delegate { p.SetLook(pick.Name); }, White, Edge);
+                FrameworkElement f = Ui.LookPick(pick, Store.Data.Look == pick.Name, delegate { p.SetLook(pick.Name); }, Ink, null);
                 f.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
                 picks.Add(f);
             }
             int[] pw = picks.Select(f => (int)Math.Ceiling(f.DesiredSize.Width / Px.U - 0.01)).ToArray();
             int ph = picks.Max(f => (int)Math.Ceiling(f.DesiredSize.Height / Px.U - 0.01));
-            int lookH = 18 + ph + 6;
+            int lookH = 20 + ph + 6;
             Canvas looks = Plaque(Room, lookH);
-            Say(looks, "LOOK", 8, 7, White);
-            int gap = 4, from = (Room - (pw.Sum() + gap * (pw.Length - 1))) / 2;
+            Say(looks, "Look", 9, 7, Red);
+            int gap = 6, from = (Room - (pw.Sum() + gap * (pw.Length - 1))) / 2;
             for (int i = 0; i < picks.Count; i++)
             {
-                Put(looks, picks[i], from, 17);
+                Put(looks, picks[i], from, 19);
                 from += pw[i] + gap;
             }
-            // Every row goes in one stack, 2 apart, so on a short screen they show a few at a time and scroll.
+            // Every card goes in one stack, so on a short screen they show a few at a time and scroll.
             List<FrameworkElement> rows = new List<FrameworkElement> { looks };
 
-            // DORA IS ◀ AWAKE ▶ and the rest, one plaque each.
-            foreach (Choice c in p.Settings)
-            {
-                Canvas row = Plaque(Room, 22);
-                Put(row, CyclerRow(c, Room - 16, White, Gold, true), 8, 7);
-                rows.Add(row);
-            }
+            // Dora is ◀ Awake ▶ and the rest, on one card, 13 apart; the quick key under them, if it works.
+            IList<Choice> choices = p.Settings;
+            string key = p.KeyHint;
+            int lines = choices.Count + (key != "" ? 1 : 0);
+            Canvas set = Plaque(Room, 23 + 13 * lines);
+            Say(set, "Dora", 9, 7, Red);
+            int vw = ValueRoom(choices);
+            for (int i = 0; i < choices.Count; i++) Put(set, CyclerRow(choices[i], Room - 18, Muted, Ink, true, vw), 9, 20 + 13 * i);
+            if (key != "") Say(set, key, 9, 21 + 13 * choices.Count, Muted);
+            rows.Add(set);
 
-            // What the paws write on a break walk, on a wooden sign hanging from the plaque above (chains 10 long).
+            // What the paws write on a break walk, on a wooden sign hanging from the card above (chains 10 long).
             Canvas walk = Box(Room, 8 + 22 + 2);
             Put(walk, Chains(Room - 33, 12), 14, -2);
             Canvas sign = Sign(Room, 22);
-            Put(sign, Writing(p.WalkText, "what the paws write", Room - 16), 8, 7);
+            Put(sign, Writing(p.WalkText, "What the paws write", Room - 16), 8, 7);
             Put(walk, sign, 0, 8);
             rows.Add(walk);
 
-            // WALK NOW and QUIT DORA: two plaques to click.
-            const int half = (Room - 4) / 2;
+            // Walk now and Quit Dora: two stone buttons.
+            const int half = (Room - Gap) / 2;
             Canvas buttons = Box(Room, 22);
-            Put(buttons, Button("WALK NOW", half, p.WalkNow), 0, 0);
-            Put(buttons, Button("QUIT DORA", half, p.Quit), Room - half, 0);
+            Put(buttons, Button("Walk now", half, null, p.WalkNow), 0, 0);
+            Put(buttons, Button("Quit Dora", half, null, p.Quit), Room - half, 0);
             rows.Add(buttons);
 
-            string key = Up(p.KeyHint);
-            if (key != "")
-            {
-                Canvas line = Box(Room, 11);
-                Say(line, key, (Room - Span(key)) / 2, 3, Cream);
-                rows.Add(line);
-            }
-            int room = Math.Max(lookH + 2 * MoreH, Limit() - y);
-            return y + Stack(rows, 2, room, PanelWindow.Page.Settings, y);
+            int room = Math.Max(Tallest(rows) + 2 * MoreH, Limit() - y);
+            return y + Stack(rows, Gap, room, PanelWindow.Page.Settings, y);
         }
 
-        /// <summary>A stone plaque with words in the middle that does something when clicked.</summary>
-        static FrameworkElement Button(string text, int w, Action click)
+        /// <summary>A stone plaque with dark words in the middle (after a little picture, if any) that does something when clicked; red under the mouse.</summary>
+        static FrameworkElement Button(string text, int w, string[] icon, Action click)
         {
             Canvas c = Plaque(w, 22);
-            Words words = Say(c, text, (w - Span(text)) / 2, 8, White);
-            c.MouseEnter += delegate { words.Ink = Gold; };
-            c.MouseLeave += delegate { words.Ink = White; };
+            int iw = icon == null ? 0 : icon[0].Length + 5, x = (w - iw - Span(text)) / 2;
+            PatternView pic = null;
+            if (icon != null)
+            {
+                pic = Art.Picture(icon, new Dictionary<char, Brush> { { 'X', Ink } });
+                Put(c, pic, x, 7);
+            }
+            Words words = Say(c, text, x + iw, 7, Ink);
+            c.MouseEnter += delegate { words.Ink = Red; if (pic != null) pic.Map = new Dictionary<char, Brush> { { 'X', Red } }; };
+            c.MouseLeave += delegate { words.Ink = Ink; if (pic != null) pic.Map = new Dictionary<char, Brush> { { 'X', Ink } }; };
             return Click(c, click);
         }
 
@@ -1011,20 +1012,43 @@ namespace Dora
         // =====================================================================
 
         /// <summary>
-        /// Arcade capitals in one colour in the 16-bit style (a hard dark drop shadow and a one-screen-pixel edge), on whole art pixels. Every letter is "size" wide (8, 16 or 24)
-        /// and the capitals stand 7/8 of that; lines are size + 2 apart.
+        /// One line of Dora Pixel Bold on whole art pixels, in one colour, with a dark edge and drop shadow (the 16-bit
+        /// style, for words on wood) when it has one. At "size" 10 one font pixel is one art pixel: capitals 7 tall,
+        /// descenders 2 more; 20 and 30 draw each font pixel 2 or 3 art pixels square. The element's top-left corner is
+        /// the top of the capitals and the first glyph pixel, less the edge.
         /// </summary>
         public class Words : FrameworkElement
         {
-            string[] lines;
+            string text;
             readonly double size;
             readonly int thick;
             readonly Brush edge;
             Brush ink;
+            bool strike;
+
+            /// <summary>The letters: Dora Pixel Bold, or Dora Pixel if the bold one is missing.</summary>
+            public static FontFamily Face { get { return Px.Bold ?? Px.Font; } }
+
+            static readonly Dictionary<string, int> widths = new Dictionary<string, int>();
+
+            /// <summary>The width of a line, from its first glyph pixel to its last, in art pixels.</summary>
+            public static int Wide(string s, double size)
+            {
+                if (string.IsNullOrEmpty(s)) return 0;
+                string key = size + "|" + s;
+                int w;
+                if (widths.TryGetValue(key, out w)) return w;
+                // Every glyph's advance is its width plus one clear column, so the last one is taken off.
+                double ink = Art.Letters(s, size, Brushes.Black, Face).Width / Px.U;
+                w = Math.Max(0, (int)Math.Round(ink - size / 10));
+                if (widths.Count > 4000) widths.Clear();
+                widths[key] = w;
+                return w;
+            }
 
             public Words(string text, double size, Brush ink, Brush edge, int thick)
             {
-                lines = new[] { text ?? "" };
+                this.text = text ?? "";
                 this.size = size;
                 this.ink = ink;
                 this.edge = edge;
@@ -1037,17 +1061,16 @@ namespace Dora
 
             void Resize()
             {
-                int n = lines.Max(l => l.Length);
-                Width = Px.S(n * size + 2 * thick);
-                Height = Px.S((lines.Length - 1) * (size + 2) + size * 7 / 8 + 2 * thick);
+                Width = Px.S(Wide(text, size) + 2 * thick);
+                Height = Px.S(Math.Round(size * 0.9) + 2 * thick);
             }
 
             public string Text
             {
                 set
                 {
-                    if (lines.Length == 1 && lines[0] == value) return;
-                    lines = new[] { value ?? "" };
+                    if (text == value) return;
+                    text = value ?? "";
                     Resize();
                     InvalidateVisual();
                 }
@@ -1055,18 +1078,23 @@ namespace Dora
 
             public Brush Ink { set { ink = value; InvalidateVisual(); } }
 
+            /// <summary>A line through the middle of the small letters (a done task).</summary>
+            public bool Strike { set { strike = value; InvalidateVisual(); } }
+
             protected override void OnRender(DrawingContext d)
             {
-                for (int i = 0; i < lines.Length; i++)
+                // The font's ascent is 8/10 of its size and capitals 7/10, so the line box starts a tenth above the capitals.
+                Art.EdgedText(d, text, size, thick, thick - size / 10, Math.Max(1, thick), ink, edge, Face);
+                if (strike && text.Length > 0)
                 {
-                    double y = thick + i * (size + 2);
-                    Art.EdgedText(d, lines[i], size, thick, y, Math.Max(1, thick), ink, edge, Px.Arcade);
+                    double px = size / 10;
+                    Art.Dot(d, ink, thick - px, thick + 4 * px, Wide(text, size) + 2 * px, px);
                 }
             }
         }
 
         /// <summary>
-        /// Draws what is typed in a text box in arcade capitals with a dark edge (or the hint while it is empty).
+        /// Draws what is typed in a text box in Dora Pixel Bold with a dark edge (or the hint while it is empty).
         /// The box itself stays on top, see-through, so its caret and selection line up with these letters.
         /// </summary>
         class Echo : FrameworkElement
@@ -1103,9 +1131,7 @@ namespace Dora
                 catch (Exception) { }
                 string text = box.Text;
                 bool empty = text == "";
-                string show = empty ? hint : text.ToUpperInvariant();
-                Brush b = empty ? soft : ink;
-                Art.EdgedText(d, show, 8, x + 1, y + 1, 1, b, edge, Px.Arcade);
+                Art.EdgedText(d, empty ? hint : text, Body, x + 1, y + 1, 1, empty ? soft : ink, edge, Words.Face);
             }
         }
     }

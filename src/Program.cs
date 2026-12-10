@@ -71,7 +71,7 @@ namespace Dora
                 timer.Tick += delegate { FocusTimer.Tick(); Check(); };
                 FocusTimer.Finished += delegate(int minutes)
                 {
-                    message = minutes + " minutes of focus done. stretch your paws!";
+                    message = minutes + " minutes of focus done. Stretch your paws!";
                     Store.AddFocus();
                 };
                 timer.Start();
@@ -180,7 +180,7 @@ namespace Dora
             p.Finished += delegate
             {
                 pet = null;
-                if (p.Picked) message = "nice pick! change it any time with the gear in my panel";
+                if (p.Picked) message = "Nice pick! Change it any time with the gear in my panel";
             };
             p.Show();
         }
@@ -191,8 +191,8 @@ namespace Dora
             if (now.Hour < 5 || message != null || Store.Data.LastHello == TaskItem.Key(now)) return;
             Store.Data.LastHello = TaskItem.Key(now);
             int left = Store.On(now.Date).Count(t => !t.Finished(now.Date));
-            message = "good " + (now.Hour < 12 ? "morning" : now.Hour < 17 ? "afternoon" : "evening") + "! "
-                + (left == 0 ? "nothing planned, let's play" : left + (left == 1 ? " thing" : " things") + " on the list today");
+            message = "Good " + (now.Hour < 12 ? "morning" : now.Hour < 17 ? "afternoon" : "evening") + "! "
+                + (left == 0 ? "Nothing planned, let's play" : left + (left == 1 ? " thing" : " things") + " on the list today");
             Store.Save();
         }
 
@@ -225,14 +225,14 @@ namespace Dora
             PanelWindow.ForceLift = false;
             DateTime today = DateTime.Today;
             // A done one, a repeating one, plain timed ones and one with a long name.
-            TaskItem stretch = Sample("stand up and stretch", 11, 0);
+            TaskItem stretch = Sample("Stand up and stretch", 11, 0);
             stretch.MarkDone(today);
-            TaskItem plants = Sample("water the plants", 18, 0);
+            TaskItem plants = Sample("Water the plants", 18, 0);
             plants.Repeat = "daily";
             plants.Created = today.AddDays(-3).ToString("yyyy-MM-dd HH:mm:ss");
             Store.Data.Tasks.Add(stretch);
-            Store.Data.Tasks.Add(Sample("send invoice", 15, 30));
-            Store.Data.Tasks.Add(Sample("call mum about the birthday dinner on saturday", 17, 0));
+            Store.Data.Tasks.Add(Sample("Send invoice", 15, 30));
+            Store.Data.Tasks.Add(Sample("Call mum about the birthday dinner on Saturday", 17, 0));
             Store.Data.Tasks.Add(plants);
             Store.Data.Focus[TaskItem.Key(today)] = 3;
             Store.Data.LastHello = TaskItem.Key(today);
@@ -285,8 +285,8 @@ namespace Dora
                 // Nine tasks, too many for the screen: the panel must still fit, showing a few with "▼ 5 MORE", and scroll.
                 List<TaskItem> extra = new List<TaskItem>
                 {
-                    Sample("book the dentist", 9, 0), Sample("buy dog food", 12, 30), Sample("reply to emails", 14, 0),
-                    Sample("take dora to the park", 19, 0), Sample("read a chapter of my book before bed", 21, 30)
+                    Sample("Book the dentist", 9, 0), Sample("Buy dog food", 12, 30), Sample("Reply to emails", 14, 0),
+                    Sample("Take Dora to the park", 19, 0), Sample("Read a chapter of my book before bed", 21, 30)
                 };
                 foreach (TaskItem t in extra) Store.Data.Tasks.Add(t);
                 panel.Show(PanelWindow.Page.List);
@@ -323,7 +323,7 @@ namespace Dora
                 if (Wheel(panel, 3)) PanelShot(panel, folder, "panel-short-settings-" + look.Name + "-scrolled.png");
                 PanelWindow.ShortScreen = 0;
                 Pose(due, folder, "sign-task-" + look.Name + ".png");
-                Pose(new List<Delivery> { new Delivery { Say = "good morning! 2 things on the list today", Shown = DateTime.Now } },
+                Pose(new List<Delivery> { new Delivery { Say = "Good morning! 2 things on the list today", Shown = DateTime.Now } },
                     folder, "sign-say-" + look.Name + ".png");
                 // The reminder on its way in, the bark, the puff and off she goes; then the break walk's arrow sign.
                 Frames(delegate { return new PetWindow(due); }, folder, "task-" + look.Name);

@@ -17,12 +17,13 @@ namespace Dora
     public abstract class SledWindow : Window
     {
         protected enum Mode { Enter, Wait, Celebrate, Leave }
-        protected const double PetW = 66, PetH = 80, DogW = 44, DogH = 42, Edge = 18, Headroom = 46, Gap = 16;
+        protected const double PetW = 66, PetH = 80, DogW = 88, DogH = 84, Edge = 18, Headroom = 46, Gap = 16;
         const double PoofRoom = 24;                     // clear air over the sign for its puff of dust
-        const double Pull = 115, Trot = 140;            // art px a second: towing the sign in, trotting off
+        const double Pull = 115, Trot = 170;            // art px a second: towing the sign in, trotting off
+        const double Stride = 14, TrotSteps = 8;        // the walk drawings change every 14 art px towing, 8 times a second trotting
         const double Sits = 0.15, Barks = 0.4;          // after she stops: when she sits down, when she barks
         const double Cheer = 0.12, Happy = 1.1, Calm = 0.4;   // after the puff: the wiggle, and when she sets off
-        const double MouthX = 38, MouthY = 21;          // her mouth in the walk drawings, which face right
+        const double MouthX = 76, MouthY = 42;          // her mouth in the walk drawings (walk_big.png), which face right
         static readonly double[] Hop = { 2, 4, 5, 4, 2 };   // the little jump of the bark, art px, one step every 30 ms
         protected static readonly Size Any = new Size(double.PositiveInfinity, double.PositiveInfinity);
 
@@ -182,7 +183,7 @@ namespace Dora
                     double p = 1 - Math.Pow(1 - t / pull, 1.7);
                     dogX = from + (DogRest - from) * p;
                     double gone = Math.Abs(dogX - from);
-                    Sprites.Set(pet, Sprites.Walk[(4 - (int)(gone / 7) % 4) % 4]);
+                    Sprites.Set(pet, Sprites.Tow[(4 - (int)(gone / Stride) % 4) % 4]);
                     PlaceDog(dogX);
                     // The sled jolts over a bump now and then.
                     PlaceSign(signX + dogX - DogRest, gone % 26 < 3 && t < pull - 0.2 ? -1 : 0);
@@ -192,7 +193,7 @@ namespace Dora
                 {
                     // Stopped: the rope goes slack before she lets go of it.
                     dogX = DogRest;
-                    Sprites.Set(pet, Sprites.Walk[1]);
+                    Sprites.Set(pet, Sprites.Tow[1]);
                     PlaceDog(dogX);
                     PlaceSign(signX, 0);
                     rope.Through(Slack((t - pull) / Sits));
@@ -239,7 +240,7 @@ namespace Dora
                 double stay = happy ? Happy : Calm;
                 if (t < stay)
                 {
-                    if (!sitting) { Sprites.Set(pet, Sprites.Walk[1]); PlaceDog(dogX); }
+                    if (!sitting) { Sprites.Set(pet, Sprites.Tow[1]); PlaceDog(dogX); }
                     else if (happy && t >= Cheer)
                     {
                         if (!cheered) { cheered = true; Cheered(began + Cheer); }
@@ -253,7 +254,7 @@ namespace Dora
                     // Off she trots, back the way she came.
                     if (double.IsNaN(setOff)) setOff = sitting ? DogRest : dogX;
                     double x = setOff + (fromRight ? 1 : -1) * Trot * (t - stay);
-                    Sprites.Set(pet, Sprites.Walk[(int)(now * 12) % 4]);
+                    Sprites.Set(pet, Sprites.Tow[(int)(now * TrotSteps) % 4]);
                     PlaceDog(x);
                     if ((fromRight && x > wide) || (!fromRight && x < -DogW)) { Finish(); return; }
                 }
@@ -594,7 +595,8 @@ namespace Dora
         }
     }
 
-    /// <summary>Dora's one sound: a single bark when she arrives. Made from scratch by tools/make_bark.py.</summary>
+    /// <summary>Dora's one sound: a single bark when she arrives (sounds/bark.wav: a real-sounding small-dog "arf",
+    /// generated as a sound effect, trimmed to a quarter second with a soft start and end).</summary>
     public static class Sound
     {
         static System.Media.SoundPlayer bark;

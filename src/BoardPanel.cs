@@ -22,7 +22,7 @@ namespace Dora
         const int AreaX = 28, Area = 208;            // the planks between the two posts, where the notes go
         // Three notes and two side gaps fill the planks: 3 x 66 + 2 x 5 = 208. The words may come 4 px from a note's sides
         // (2 px nearer than its 9-slice edge), so the bold village letters still fit two short words to a line.
-        const int NoteW = 66, NoteSide = 5, NoteGap = 8, NoteIn = 6, TextIn = 4;
+        const int NoteW = 101, NoteSide = 6, NoteGap = 8, NoteIn = 6, TextIn = 6, PerRow = 2;
         const int QuestH = 30;                       // the full-width NEW QUEST... note
         const int ContentTop = 49;                   // the day line, in the free strip of planks under the sign
         const int ContentEnd = 6;                    // planks left under the last thing on the board
@@ -94,7 +94,7 @@ namespace Dora
             NoteRows layout = new NoteRows();
             if (tasks.Count == 0)
             {
-                FrameworkElement none = Centred(t, today ? "a free day! what's first?" : "nothing here yet", PlankInk, Area);
+                FrameworkElement none = Centred(t, today ? "A free day! What's first?" : "Nothing here yet", PlankInk, Area);
                 content.Children.Add(Space(Pin(parts, none), 5));
                 written.Add(none);
             }
@@ -196,9 +196,9 @@ namespace Dora
             // The game menu, standing in the calm grass at the bottom left: 41 tall, so it stays below the ledge.
             RpgBox box = new RpgBox(t, Px.T(3, 0, 5, 0));
             StackPanel items = new StackPanel();
-            items.Children.Add(MenuItem(p, t, "QUESTS", PanelWindow.Page.List, false));
-            items.Children.Add(MenuItem(p, t, "FOCUS", PanelWindow.Page.Focus, false));
-            items.Children.Add(MenuItem(p, t, "OPTIONS", PanelWindow.Page.Settings, false));
+            items.Children.Add(MenuItem(p, t, "Quests", PanelWindow.Page.List, false));
+            items.Children.Add(MenuItem(p, t, "Focus", PanelWindow.Page.Focus, false));
+            items.Children.Add(MenuItem(p, t, "Options", PanelWindow.Page.Settings, false));
             box.Child = items;
             Opener menu = new Opener(t, box);
             menu.Holder.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
@@ -212,7 +212,7 @@ namespace Dora
         /// <summary>The carved title on the hanging sign: big dark letters with a light edge under them, or small ones if the sign is narrow.</summary>
         static FrameworkElement SignWords(Theme t, Int32Rect face)
         {
-            const string title = "QUEST BOARD";
+            const string title = "Quest Board";
             // Big letters are plain Dora Pixel at twice its size: its strokes are then two pixels wide, as heavy as the
             // bold cut the rest of the village uses. Small ones (a narrow sign) are the bold cut itself.
             FontFamily big = Px.Font;
@@ -280,37 +280,24 @@ namespace Dora
             return found;
         }
 
-        /// <summary>The line under the sign, written on the planks: ◀ today, thu 3 dec ▶ on the left and the mood on the right
-        /// (on a line of its own when both do not fit).</summary>
+        /// <summary>The line under the sign, written on the planks: ◀ and ▶ at the ends, and in the middle the day and how
+        /// it is going ("Today, Thu 3 Dec · 2 left"), or just the day when both do not fit.</summary>
         FrameworkElement DayLine(PanelWindow p, Theme t, bool today)
         {
-            StackPanel nav = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Left };
             bool back = p.CanShift(-1), on = p.CanShift(1);
-            // 4 px of clear plank between each arrow and the words (the words' own advance gives the last pixel on the right).
-            TextBlock date = Words(t, p.DayText, PlankInk);
-            date.Margin = Px.T(1, 0, 0, 0);
-            nav.Children.Add(Arrow(LeftArrow, PlankInk, PlankLit, back, delegate { p.ShiftDay(-1); }));
-            nav.Children.Add(date);
-            nav.Children.Add(Arrow(RightArrow, PlankInk, PlankLit, on, delegate { p.ShiftDay(1); }));
-            string said = today ? p.Mood : null;
-            if (string.IsNullOrEmpty(said)) return nav;
-
-            int navW = 10 + 1 + TextWide(t, p.DayText, t.TextSize) + 10, moodW = TextWide(t, said, t.TextSize);
-            TextBlock mood = Words(t, said, PlankInk);
-            mood.HorizontalAlignment = HorizontalAlignment.Left;
-            if (navW + 8 + moodW + 2 <= Area)
-            {
-                Grid one = new Grid();
-                mood.Margin = Px.T(Area - 2 - moodW, 0, 0, 0);
-                one.Children.Add(nav);
-                one.Children.Add(mood);
-                return one;
-            }
-            StackPanel two = new StackPanel();
-            mood.Margin = Px.T(Math.Max(0, Area - 2 - moodW), 1, 0, 0);
-            two.Children.Add(nav);
-            two.Children.Add(mood);
-            return two;
+            string said = p.DayText + " · " + p.Status;
+            if (TextWide(t, said, t.TextSize) > Area - 2 * 12) said = p.DayText;
+            Grid line = new Grid { Width = Px.S(Area), Height = Px.S(11) };
+            line.Children.Add(Centred(t, said, PlankInk, Area));
+            FrameworkElement left = Arrow(LeftArrow, PlankInk, PlankLit, back, delegate { p.ShiftDay(-1); });
+            FrameworkElement right = Arrow(RightArrow, PlankInk, PlankLit, on, delegate { p.ShiftDay(1); });
+            left.HorizontalAlignment = HorizontalAlignment.Left;
+            right.HorizontalAlignment = HorizontalAlignment.Right;
+            left.Margin = Px.T(-1, 0, 0, 0);
+            right.Margin = Px.T(0, 0, -1, 0);
+            line.Children.Add(left);
+            line.Children.Add(right);
+            return line;
         }
 
         /// <summary>Moves each line of words written on the planks down to the next spot between two seams.</summary>
@@ -341,7 +328,7 @@ namespace Dora
             public int Bottom(int r) { return Tops[r] + Heights[r] + 1; }
         }
 
-        /// <summary>The day's tasks as notes pinned three to a row. "layout" gets where each row is.</summary>
+        /// <summary>The day's tasks as notes pinned two to a row. "layout" gets where each row is.</summary>
         StackPanel Notes(PanelWindow p, Theme t, IList<TaskItem> tasks, bool today, Parts parts, NoteRows layout)
         {
             // First the words on each note, so every note in a row can be as tall as the tallest one.
@@ -349,28 +336,28 @@ namespace Dora
             foreach (TaskItem task in tasks) words.Add(NoteWords(p, t, task));
             StackPanel rows = new StackPanel();
             int top = 0;
-            for (int r = 0; r * 3 < tasks.Count; r++)
+            for (int r = 0; r * PerRow < tasks.Count; r++)
             {
-                int tall = 40;
-                for (int i = r * 3; i < Math.Min(tasks.Count, r * 3 + 3); i++)
+                int tall = 34;
+                for (int i = r * PerRow; i < Math.Min(tasks.Count, r * PerRow + PerRow); i++)
                 {
                     words[i].Measure(new Size(Px.S(NoteW - 2 * NoteIn), double.PositiveInfinity));
                     tall = Math.Max(tall, Whole(words[i].DesiredSize.Height) + 2 * NoteIn + (p.IsDone(tasks[i]) ? DoneRoom : 0));
                 }
                 StackPanel row = new StackPanel { Orientation = Orientation.Horizontal };
                 if (r > 0) row.Margin = Px.T(0, NoteGap, 0, 0);
-                for (int i = r * 3; i < Math.Min(tasks.Count, r * 3 + 3); i++)
+                for (int i = r * PerRow; i < Math.Min(tasks.Count, r * PerRow + PerRow); i++)
                 {
                     FrameworkElement note = Pin(parts, Note(p, t, tasks[i], i, tall, words[i], today));
                     // Every other note hangs a pixel lower, so the row looks pinned up by hand.
-                    note.Margin = Px.T(i % 3 == 0 ? 0 : NoteSide, i % 2, 0, 1 - i % 2);
+                    note.Margin = Px.T(i % PerRow == 0 ? 0 : NoteSide, i % 2, 0, 1 - i % 2);
                     note.VerticalAlignment = VerticalAlignment.Top;
                     row.Children.Add(note);
                 }
                 rows.Children.Add(row);
                 layout.Tops.Add(top);
                 layout.Heights.Add(tall);
-                layout.Counts.Add(Math.Min(3, tasks.Count - r * 3));
+                layout.Counts.Add(Math.Min(PerRow, tasks.Count - r * PerRow));
                 top += tall + 1 + NoteGap;
             }
             return rows;
@@ -457,20 +444,21 @@ namespace Dora
             return (int)Math.Floor(Native.WorkArea.Height / Px.U) - 16;
         }
 
-        /// <summary>What a note says: the task wrapped to three lines at most, the time, and the repeat in lighter brown words.</summary>
+        /// <summary>What a note says under its time: the task wrapped to three lines at most in dark ink, then the repeat
+        /// in lighter brown, all from the left. (The time is written next to the star, see Note.)</summary>
         static FrameworkElement NoteWords(PanelWindow p, Theme t, TaskItem task)
         {
             bool done = p.IsDone(task);
             int room = NoteW - 2 * TextIn;
-            StackPanel s = new StackPanel { Margin = Px.T(TextIn - NoteIn, 3, TextIn - NoteIn, 0) };
-            foreach (string line in Wrap(t, task.Text, room, 3)) s.Children.Add(Centred(t, line, done ? Faded : Ink, room));
-            string time = p.TimeText(task), again = p.RepeatText(task);
-            if (!string.IsNullOrEmpty(time))
-                foreach (string line in Wrap(t, time, room, 2)) s.Children.Add(Centred(t, line, done ? Faded : Ink, room));
+            StackPanel s = new StackPanel { Margin = Px.T(TextIn - NoteIn, HeadH - NoteIn, TextIn - NoteIn, 0) };
+            foreach (string line in Wrap(t, Theme.Sentence(task.Text), room, 3)) s.Children.Add(Words(t, line, done ? Faded : Ink));
+            string again = p.RepeatText(task);
             if (!string.IsNullOrEmpty(again))
-                foreach (string line in Wrap(t, again, room, 2)) s.Children.Add(Centred(t, line, done ? Faded : Brown, room));
+                foreach (string line in Wrap(t, again, room, 2)) s.Children.Add(Words(t, line, done ? Faded : Brown));
             return s;
         }
+
+        const int HeadH = 13;   // a note's first line: the star, and the time beside it in red-brown
 
         /// <summary>One parchment note: a pin at the top, a star in the corner, the wax DONE seal once done, and an x to take it down.</summary>
         static FrameworkElement Note(PanelWindow p, Theme t, TaskItem task, int i, int tall, FrameworkElement words, bool today)
@@ -480,7 +468,9 @@ namespace Dora
             g.Children.Add(Looks.Nine("note_" + (i % 3 + 1) + ".png", new Thickness(NoteIn), NoteW, tall, words));
             Canvas over = new Canvas();
             Place(over, Looks.Image("star.png"), 3, 3);
-            Place(over, Looks.Image("pin.png"), NoteW / 2 - 3, 1);
+            Place(over, Words(t, p.TimeText(task), done ? Faded : Rust), 13, 1);
+            // The pin two thirds across, clear of the time.
+            Place(over, Looks.Image("pin.png"), NoteW * 2 / 3 - 3, 1);
             // The seal sits on the bottom-right corner, in the room kept for it under the words, hanging a little over the edge.
             if (done) Place(over, Looks.Image("stamp_done.png"), NoteW - 24, tall - 24);
             FrameworkElement x = Looks.Image("board_x.png");
@@ -517,7 +507,7 @@ namespace Dora
             box.FocusVisualStyle = null;
             Px.Crisp(box);
             // The words start 4 px right of the star (x 6..12) and stop 3 px short of the quill (at w - 22).
-            Grid field = Hinted(t, box, "NEW QUEST...", Brown);
+            Grid field = Hinted(t, box, "New quest…", Brown);
             field.Margin = Px.T(17 - NoteIn, 0, 22 + 3 - NoteIn, 0);
 
             Grid g = new Grid { Width = Px.S(Area), Height = Px.S(tall) };
@@ -609,11 +599,23 @@ namespace Dora
             Detach(photo);
             PixelBox frame = new PixelBox(Cream, PhotoEdge, Px.T(1, 1, 1, 1));
             frame.Child = photo;
+            frame.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+            // The words get what is left of the note beside the photo, and wrap to it.
+            int room = Area - 2 * NoteIn - 6 - Whole(frame.DesiredSize.Width) - 8 - 2;
             StackPanel words = new StackPanel { Margin = Px.T(8, 2, 0, 0), VerticalAlignment = VerticalAlignment.Center };
-            words.Children.Add(Words(t, "all done!", Ink));
-            words.Children.Add(Space(Words(t, "the real dora is", Brown), 2));
-            words.Children.Add(Words(t, "very proud of you", Brown));
-            words.Children.Add(Space(Words(t, p.PawsLine, Rust), 4));
+            words.Children.Add(Words(t, "All done!", Ink));
+            bool first = true;
+            foreach (string line in Wrap(t, "The real Dora is very proud of you", room, 3))
+            {
+                words.Children.Add(first ? Space(Words(t, line, Brown), 2) : Words(t, line, Brown));
+                first = false;
+            }
+            first = true;
+            foreach (string line in Wrap(t, p.PawsLine, room, 2))
+            {
+                words.Children.Add(first ? Space(Words(t, line, Rust), 4) : Words(t, line, Rust));
+                first = false;
+            }
             // The photo starts clear of the star in the corner.
             StackPanel row = new StackPanel { Orientation = Orientation.Horizontal, Margin = Px.T(6, 4, 0, 1) };
             row.Children.Add(frame);
@@ -720,7 +722,7 @@ namespace Dora
 
             Grid right = new Grid { Margin = Px.T(7, 0, 0, 0) };
             Grid.SetColumn(right, 1);
-            TextBlock name = Words(t, "DORA", t.Ink);
+            TextBlock name = Words(t, "Dora", t.Ink);
             name.FontSize = Px.S(20);
             name.LineHeight = Px.S(22);
             name.VerticalAlignment = VerticalAlignment.Top;
@@ -733,12 +735,12 @@ namespace Dora
             paw.Margin = Px.T(0, 2, 3, 0);
             paw.VerticalAlignment = VerticalAlignment.Top;
             paws.Children.Add(paw);
-            paws.Children.Add(Words(t, "PAWS " + p.WeekPaws, t.Accent));
+            paws.Children.Add(Words(t, "Paws " + p.WeekPaws, t.Accent));
             right.Children.Add(paws);
 
             DockPanel bar = new DockPanel { LastChildFill = true, VerticalAlignment = VerticalAlignment.Bottom, Margin = Px.T(0, 0, 0, 2) };
             int done = p.DoneToday, total = p.TotalToday;
-            TextBlock count = Words(t, "TODAY " + done + "/" + total, t.Ink);
+            TextBlock count = Words(t, "Today " + done + "/" + total, t.Ink);
             count.Margin = Px.T(6, 0, 0, 0);
             DockPanel.SetDock(count, Dock.Right);
             bar.Children.Add(count);
@@ -751,7 +753,7 @@ namespace Dora
         /// <summary>The countdown, its length, START or STOP, and what it earns.</summary>
         void FocusSection(PanelWindow p, Theme t, StackPanel all)
         {
-            all.Children.Add(Title(t, "FOCUS"));
+            all.Children.Add(Title(t, "Focus"));
             TextBlock clock = Words(t, p.FocusClock, p.Focusing ? t.Accent : t.Ink);
             clock.FontSize = Px.S(30);
             clock.LineHeight = Px.S(31);
@@ -762,8 +764,8 @@ namespace Dora
             all.Children.Add(clock);
             if (!p.Focusing) all.Children.Add(Space(Cyclers(t, new[] { p.FocusLength }, t.Ink, t.Ink, t.Ink, t.Accent, false), 4));
             FrameworkElement go = p.Focusing
-                ? MenuLine(t, "STOP", StopBox, true, delegate { p.StopFocus(); })
-                : MenuLine(t, "START", RightArrow, true, delegate { p.StartFocus(); });
+                ? MenuLine(t, "Stop", StopBox, true, delegate { p.StopFocus(); })
+                : MenuLine(t, "Start", RightArrow, true, delegate { p.StartFocus(); });
             all.Children.Add(Space(go, 5));
             TextBlock hint = Words(t, p.FocusHint, t.Soft);
             hint.Margin = Px.T(14, 3, 0, 1);
@@ -776,8 +778,8 @@ namespace Dora
         /// <summary>The look first, then the cyclers, the break-walk words, walk now and quit.</summary>
         static void OptionsSection(PanelWindow p, Theme t, StackPanel all)
         {
-            all.Children.Add(Title(t, "OPTIONS"));
-            TextBlock look = Words(t, "LOOK", t.Ink);
+            all.Children.Add(Title(t, "Options"));
+            TextBlock look = Words(t, "Look", t.Ink);
             look.HorizontalAlignment = HorizontalAlignment.Left;
             look.Margin = Px.T(0, 3, 0, 0);
             all.Children.Add(look);
@@ -811,13 +813,13 @@ namespace Dora
             walk.FocusVisualStyle = null;
             Px.Crisp(walk);
             PixelBox field = new PixelBox(t.Button, t.Line, Px.T(2, 1, 2, 1));
-            field.Child = Hinted(t, walk, "what the paws write", t.Soft);
+            field.Child = Hinted(t, walk, "What the paws write", t.Soft);
             field.Margin = Px.T(0, 6, 0, 0);
             all.Children.Add(field);
 
-            all.Children.Add(Space(MenuLine(t, "walk now", null, false, delegate { p.WalkNow(); }), 4));
+            all.Children.Add(Space(MenuLine(t, "Walk now", null, false, delegate { p.WalkNow(); }), 4));
             DockPanel end = new DockPanel { LastChildFill = false };
-            FrameworkElement quit = MenuLine(t, "quit dora", null, false, delegate { p.Quit(); });
+            FrameworkElement quit = MenuLine(t, "Quit Dora", null, false, delegate { p.Quit(); });
             DockPanel.SetDock(quit, Dock.Left);
             end.Children.Add(quit);
             if (!string.IsNullOrEmpty(p.KeyHint))
@@ -833,7 +835,7 @@ namespace Dora
         /// <summary>QUESTS FOCUS OPTIONS along the bottom, the hand and gold on the page that is open.</summary>
         static FrameworkElement Footer(PanelWindow p, Theme t)
         {
-            string[] names = { "QUESTS", "FOCUS", "OPTIONS" };
+            string[] names = { "Quests", "Focus", "Options" };
             PanelWindow.Page[] pages = { PanelWindow.Page.List, PanelWindow.Page.Focus, PanelWindow.Page.Settings };
             int used = 0;
             foreach (string n in names) used += 14 + TextWide(t, n, t.TextSize);

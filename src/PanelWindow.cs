@@ -47,13 +47,13 @@ namespace Dora
         public const double Wide = 226;
         // The yard picture.
         const double Inner = 196, YardH = 64;
-        static readonly string[] DayNames = { "sun", "mon", "tue", "wed", "thu", "fri", "sat" };
+        static readonly string[] DayNames = { "Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat" };
         static readonly int[] DayOrder = { 1, 2, 3, 4, 5, 6, 0 };
         // The repeat cycler: the first three are kinds of repeat, the rest fixed days of the week.
-        static readonly string[] RepeatLabels = { "just once", "every day", "weekdays", "weekends", "every mon", "every tue", "every wed", "every thu", "every fri", "every sat", "every sun" };
+        static readonly string[] RepeatLabels = { "Just once", "Every day", "Weekdays", "Weekends", "Every Mon", "Every Tue", "Every Wed", "Every Thu", "Every Fri", "Every Sat", "Every Sun" };
         static readonly string[] Lengths = { "15 min", "25 min", "45 min" };
         static readonly int[] LengthMinutes = { 15, 25, 45 };
-        static readonly string[] Breaks = { "30 min", "45 min", "60 min", "90 min", "never" };
+        static readonly string[] Breaks = { "30 min", "45 min", "60 min", "90 min", "Never" };
         static readonly int[] BreakMinutes = { 30, 45, 60, 90, 0 };
 
         /// <summary>"walk now" was clicked.</summary>
@@ -362,14 +362,26 @@ namespace Dora
         /// <summary>Is the list showing today? Only today's tasks can be ticked off.</summary>
         public bool IsToday { get { return ahead == 0; } }
 
-        /// <summary>"today, thu 3 dec", "tomorrow, fri 4 dec" or "sat 5 dec" (lower case; the castle writes it in capitals).</summary>
+        /// <summary>"Today, Thu 3 Dec", "Tomorrow, Fri 4 Dec" or "Sat 5 Dec".</summary>
         public string DayText
         {
             get
             {
-                string date = Day.ToString("ddd d MMM", CultureInfo.InvariantCulture).ToLowerInvariant();
-                return ahead == 0 ? "today, " + date : ahead == 1 ? "tomorrow, " + date : date;
+                string date = Day.ToString("ddd d MMM", CultureInfo.InvariantCulture);
+                return ahead == 0 ? "Today, " + date : ahead == 1 ? "Tomorrow, " + date : date;
             }
+        }
+
+        /// <summary>The day as a heading: "Today", "Tomorrow" or the weekday ("Saturday").</summary>
+        public string DayTitle
+        {
+            get { return ahead == 0 ? "Today" : ahead == 1 ? "Tomorrow" : Day.ToString("dddd", CultureInfo.InvariantCulture); }
+        }
+
+        /// <summary>The date under the heading: "Thu 3 Dec" for today and tomorrow, "5 December" further on (the weekday is the heading).</summary>
+        public string DayDate
+        {
+            get { return Day.ToString(ahead <= 1 ? "ddd d MMM" : "d MMMM", CultureInfo.InvariantCulture); }
         }
 
         /// <summary>Can the list go a day further back / forward? (today to two weeks ahead)</summary>
@@ -397,20 +409,20 @@ namespace Dora
             {
                 DateTime until;
                 if (DateTime.TryParse(t.SnoozeUntil, CultureInfo.InvariantCulture, DateTimeStyles.None, out until))
-                    return "back " + (until.Date == DateTime.Today ? "at " : "tomorrow ") + until.ToString("HH:mm");
+                    return "Back " + (until.Date == DateTime.Today ? "at " : "tomorrow ") + until.ToString("HH:mm");
             }
             return RepeatName(t);
         }
 
         static string RepeatName(TaskItem t)
         {
-            if (t.Repeat == "daily") return "every day";
-            if (t.Repeat == "weekdays") return "weekdays";
+            if (t.Repeat == "daily") return "Every day";
+            if (t.Repeat == "weekdays") return "Weekdays";
             if (t.Repeat != "days") return "";
             List<int> days = DayOrder.Where(d => t.Days.Contains(d)).ToList();
-            if (days.Count == 7) return "every day";
-            if (days.Count == 2 && days.Contains(0) && days.Contains(6)) return "weekends";
-            if (days.Count == 1) return "every " + DayNames[days[0]];
+            if (days.Count == 7) return "Every day";
+            if (days.Count == 2 && days.Contains(0) && days.Contains(6)) return "Weekends";
+            if (days.Count == 1) return "Every " + DayNames[days[0]];
             return string.Join(" ", days.Select(d => DayNames[d]));
         }
 
@@ -443,12 +455,12 @@ namespace Dora
             DateTime day = Day, now = DateTime.Now;
             if (ahead == 0)
             {
-                s.Add(new Slot { Label = "in 15 min", At = now.AddMinutes(15) });
-                s.Add(new Slot { Label = "in 1 hour", At = now.AddHours(1) });
+                s.Add(new Slot { Label = "In 15 min", At = now.AddMinutes(15) });
+                s.Add(new Slot { Label = "In 1 hour", At = now.AddHours(1) });
             }
             foreach (int h in new[] { 9, 13, 18, 21 })
                 if (day.AddHours(h) > now)
-                    s.Add(new Slot { Label = "at " + (h < 12 ? h + " am" : h - 12 + " pm"), At = day.AddHours(h) });
+                    s.Add(new Slot { Label = "At " + (h < 12 ? h + " am" : h - 12 + " pm"), At = day.AddHours(h) });
             return s;
         }
 
@@ -461,7 +473,7 @@ namespace Dora
                 if (when >= slots.Count) when = 0;
                 return new Choice
                 {
-                    Label = "when", Values = slots.Select(s => s.Label).ToArray(), Index = when,
+                    Label = "When", Values = slots.Select(s => s.Label).ToArray(), Index = when,
                     Set = delegate(int i) { when = i; Rebuild(); }
                 };
             }
@@ -474,7 +486,7 @@ namespace Dora
             {
                 return new Choice
                 {
-                    Label = "repeat", Values = RepeatLabels, Index = repeat,
+                    Label = "Repeat", Values = RepeatLabels, Index = repeat,
                     Set = delegate(int i) { repeat = i; Rebuild(); }
                 };
             }
@@ -547,17 +559,36 @@ namespace Dora
         public int DoneToday { get { return Store.On(DateTime.Today).Count(i => i.Finished(DateTime.Today)); } }
         public int TotalToday { get { return Store.On(DateTime.Today).Count; } }
 
-        /// <summary>"2 left today", "all done! good human"...</summary>
+        /// <summary>"2 left today", "All done! Good human"...</summary>
         public string Mood
         {
             get
             {
-                if (!Store.Data.OnDuty) return "dora is asleep. zzz";
-                if (FocusTimer.On) return "shh, focusing";
+                if (!Store.Data.OnDuty) return "Dora is asleep. Zzz";
+                if (FocusTimer.On) return "Shh, focusing";
                 int left = TotalToday - DoneToday, paws = PawsToday;
-                if (left == 0 && paws > 0) return "all done! good human";
-                if (left == 0) return "dora is ready";
+                if (left == 0 && paws > 0) return "All done! Good human";
+                if (left == 0) return "Dora is ready";
                 return left + " left today";
+            }
+        }
+
+        /// <summary>The mood in a word or two, for under a heading: "2 left", "All done", "Dora's asleep"... For a day
+        /// other than today it counts that day's tasks instead.</summary>
+        public string Status
+        {
+            get
+            {
+                if (ahead != 0)
+                {
+                    int n = Tasks.Count;
+                    return n == 0 ? "Nothing yet" : n + (n == 1 ? " task" : " tasks");
+                }
+                if (!Store.Data.OnDuty) return "Dora's asleep";
+                if (FocusTimer.On) return "Focusing";
+                int left = TotalToday - DoneToday;
+                if (left == 0) return TotalToday > 0 ? "All done" : "All clear";
+                return left + " left";
             }
         }
 
@@ -567,7 +598,7 @@ namespace Dora
             get
             {
                 int paws = PawsToday;
-                return paws == 0 ? "no paws earned yet" : paws + (paws == 1 ? " paw" : " paws") + " earned today";
+                return paws == 0 ? "No paws earned yet" : paws + (paws == 1 ? " paw" : " paws") + " earned today";
             }
         }
 
@@ -747,7 +778,7 @@ namespace Dora
                 int i = Array.IndexOf(LengthMinutes, FocusTimer.Minutes);
                 return new Choice
                 {
-                    Label = "length", Values = Lengths, Index = i < 0 ? 1 : i,
+                    Label = "Length", Values = Lengths, Index = i < 0 ? 1 : i,
                     Set = delegate(int k) { if (!FocusTimer.On) FocusTimer.Minutes = LengthMinutes[k]; Rebuild(); }
                 };
             }
@@ -767,14 +798,14 @@ namespace Dora
         }
 
         /// <summary>The line under the countdown.</summary>
-        public string FocusHint { get { return FocusTimer.On ? "no break walks until you're done" : "finish it to earn a paw"; } }
+        public string FocusHint { get { return FocusTimer.On ? "No break walks until you're done" : "Finish it to earn a paw"; } }
 
         public void StartFocus() { FocusTimer.Start(); Rebuild(); }
         public void StopFocus() { FocusTimer.Stop(); Rebuild(); }
 
         // ---- settings ----
 
-        /// <summary>dora is (awake / asleep), dora sits (left / right), hide in full screen (yes / no), break walk (30 min ... never), bark sound (on / off).</summary>
+        /// <summary>Dora is (Awake / Asleep), Dora sits (Left / Right), Hide in full screen (Yes / No), Break walk (30 min ... Never), Bark sound (On / Off).</summary>
         public IList<Choice> Settings
         {
             get
@@ -783,15 +814,15 @@ namespace Dora
                 int b = Array.IndexOf(BreakMinutes, d.BreakMinutes);
                 return new List<Choice>
                 {
-                    new Choice { Label = "dora is", Values = new[] { "awake", "asleep" }, Index = d.OnDuty ? 0 : 1,
+                    new Choice { Label = "Dora is", Values = new[] { "Awake", "Asleep" }, Index = d.OnDuty ? 0 : 1,
                         Set = delegate(int i) { d.OnDuty = i == 0; Saved(); } },
-                    new Choice { Label = "dora sits", Values = new[] { "left", "right" }, Index = d.NotesRight ? 1 : 0,
+                    new Choice { Label = "Dora sits", Values = new[] { "Left", "Right" }, Index = d.NotesRight ? 1 : 0,
                         Set = delegate(int i) { d.NotesRight = i == 1; Saved(); } },
-                    new Choice { Label = "hide in full screen", Values = new[] { "yes", "no" }, Index = d.Quiet ? 0 : 1,
+                    new Choice { Label = "Hide in full screen", Values = new[] { "Yes", "No" }, Index = d.Quiet ? 0 : 1,
                         Set = delegate(int i) { d.Quiet = i == 0; Saved(); } },
-                    new Choice { Label = "break walk", Values = Breaks, Index = b < 0 ? 1 : b,
+                    new Choice { Label = "Break walk", Values = Breaks, Index = b < 0 ? 1 : b,
                         Set = delegate(int i) { d.BreakMinutes = BreakMinutes[i]; Saved(); } },
-                    new Choice { Label = "bark sound", Values = new[] { "on", "off" }, Index = d.Hush ? 1 : 0,
+                    new Choice { Label = "Bark sound", Values = new[] { "On", "Off" }, Index = d.Hush ? 1 : 0,
                         Set = delegate(int i) { d.Hush = i == 1; Saved(); } }
                 };
             }
@@ -824,7 +855,7 @@ namespace Dora
         public void Quit() { if (QuitApp != null) QuitApp(); }
 
         /// <summary>The keyboard hint for the settings page, or "" when another app owns the key.</summary>
-        public string KeyHint { get { return QuickKeyWorks ? "ctrl+alt+d adds a task" : ""; } }
+        public string KeyHint { get { return QuickKeyWorks ? "Ctrl+Alt+D adds a task" : ""; } }
 
         /// <summary>Wear another look: saved, and the panel redraws in it.</summary>
         public void SetLook(string name)
