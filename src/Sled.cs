@@ -21,6 +21,7 @@ namespace Dora
         // Her sitting drawings are 66 by 80 and shown at Sprites.Seated, so she sits at the size she trots.
         protected const double PetW = 79, PetH = 96, DogW = 88, DogH = 84, Edge = 18, Headroom = 46, Gap = 16;
         const double K = Sprites.Seated;                // art px a pixel of the sitting drawings
+        const double Lift = 2;                          // she stands on the rope, which lies along the bottom two rows
         const double PoofRoom = 24;                     // clear air over the sign for its puff of dust
         const double Pull = 115, Trot = 170;            // art px a second: towing the sign in, trotting off
         const double Stride = 14, TrotSteps = 8;        // the walk drawings change every 14 art px towing, 8 times a second trotting
@@ -52,6 +53,8 @@ namespace Dora
         double signW, signH;
         /// <summary>Where the rope is tied, art px from the sign's top-left (set by BuildSign).</summary>
         protected Point tie;
+        /// <summary>Where the rope's loose end comes out of the back of the sled, art px from the sign's top-left (set by BuildSign).</summary>
+        protected Point tail;
         double dogX, from, pull = double.NaN;   // the walk drawing's left while she moves; where the tow starts and how long it takes
         double setOff = double.NaN;             // where she starts trotting off from
         bool barked, poofed, cheered, sitting;
@@ -203,7 +206,7 @@ namespace Dora
                     PlaceDog(dogX);
                     // The sled jolts over a bump now and then.
                     PlaceSign(signX + dogX - DogRest, gone % 26 < 3 && t < pull - 0.2 ? -1 : 0);
-                    rope.Through(Taut());
+                    rope.Through(Taut(), Trail());
                 }
                 else if (t < pull + Sits)
                 {
@@ -212,7 +215,7 @@ namespace Dora
                     Show(Sprites.Tow[1]);
                     PlaceDog(dogX);
                     PlaceSign(signX, 0);
-                    rope.Through(Slack((t - pull) / Sits));
+                    rope.Through(Slack((t - pull) / Sits), Trail());
                 }
                 else
                 {
@@ -288,14 +291,14 @@ namespace Dora
             Show(Sprites.Idle);
             PlacePet(0, 0);
             PlaceSign(signX, 0);
-            rope.Through(Dropped());
-            fx.Kick(petX + PetW / 2, high - 3, 22, at);
+            rope.Through(Dropped(), Trail());
+            fx.Kick(petX + PetW / 2, high - Lift - 3, 22, at);
         }
 
         void Bark(double at)
         {
             Theme t = Theme.Now;
-            double top = high - PetH + 4 * K;
+            double top = high - Lift - PetH + 4 * K;
             if (t.Village)
             {
                 // The game's "!" floating just over her head (the middle of which is a little left of the drawing's).
@@ -322,7 +325,7 @@ namespace Dora
         void PlaceDog(double x)
         {
             Canvas.SetLeft(pet, Px.Snap(x));
-            Canvas.SetTop(pet, Px.Snap(high - DogH));
+            Canvas.SetTop(pet, Px.Snap(high - Lift - DogH));
         }
 
         /// <summary>A sitting drawing in her place, moved sideways or down.</summary>
@@ -332,7 +335,7 @@ namespace Dora
             Canvas.SetLeft(pet, Px.Snap(petX + (PetW - w) / 2 + sideways));
             // The sitting drawing has a little empty space under the paws.
             double gap = drawing == Sprites.Idle ? 4 * K : 0;
-            Canvas.SetTop(pet, Px.Snap(high - h + gap + down));
+            Canvas.SetTop(pet, Px.Snap(high - Lift - h + gap + down));
         }
 
         void PlaceSign(double x, double down)
@@ -343,7 +346,7 @@ namespace Dora
 
         Point Mouth
         {
-            get { return new Point(dogX + (fromRight ? MouthX : DogW - 1 - MouthX), high - DogH + MouthY); }
+            get { return new Point(dogX + (fromRight ? MouthX : DogW - 1 - MouthX), high - Lift - DogH + MouthY); }
         }
 
         Point Tied
@@ -351,23 +354,45 @@ namespace Dora
             get { return new Point(Canvas.GetLeft(sign) / Px.U + tie.X, Canvas.GetTop(sign) / Px.U + tie.Y); }
         }
 
+        Point Behind
+        {
+            get { return new Point(Canvas.GetLeft(sign) / Px.U + tail.X, Canvas.GetTop(sign) / Px.U + tail.Y); }
+        }
+
         List<Point> Taut() { return Sag(Mouth, Tied, 1.5); }
 
         /// <summary>From pulled tight (0) to hanging loose (1).</summary>
         List<Point> Slack(double k) { return Sag(Mouth, Tied, 1.5 + 9 * Math.Min(1, k)); }
 
-        /// <summary>The rope she let go of: from the sled down to the ground and along it, a little curl by her paws.</summary>
+        /// <summary>The rope she let go of: straight along the ground from the sled, under her and a little past her, to its loop.</summary>
         List<Point> Dropped()
         {
             Point a = Tied;
-            double d = fromRight ? -1 : 1, g = high - 2;
-            double paw = petX + Math.Round(fromRight ? 52 * K : PetW - 52 * K);
-            List<Point> p = new List<Point> { a, new Point(a.X + 3 * d, g) };
-            p.Add(new Point(paw + 9 * -d, g));
-            p.Add(new Point(paw + 4 * -d, g - 3));
-            p.Add(new Point(paw, g - 2));
-            p.Add(new Point(paw + 2 * -d, g));
+            double d = fromRight ? -1 : 1;
+            double end = fromRight ? petX - 7 : petX + PetW + 7;
+            List<Point> p = new List<Point> { a, new Point(end, a.Y) };
+            Loop(p, end, a.Y, d);
             return p;
+        }
+
+        /// <summary>The rope's other end, lying along the ground behind the sled out to the sign's far side, with a loop on it.</summary>
+        List<Point> Trail()
+        {
+            Point a = Behind;
+            double d = fromRight ? 1 : -1, x = Canvas.GetLeft(sign) / Px.U;
+            double end = fromRight ? Math.Max(a.X + 4, x + signW - 10) : Math.Min(a.X - 4, x + 9);
+            List<Point> p = new List<Point> { a, new Point(end, a.Y) };
+            Loop(p, end, a.Y, d);
+            return p;
+        }
+
+        /// <summary>A small loop at the end of a rope lying along the ground at row y, reaching from x seven pixels on in direction d.</summary>
+        static void Loop(List<Point> p, double x, double y, double d)
+        {
+            p.Add(new Point(x + 7 * d, y));
+            p.Add(new Point(x + 7 * d, y - 4));
+            p.Add(new Point(x + d, y - 4));
+            p.Add(new Point(x + d, y - 1));
         }
 
         static List<Point> Sag(Point a, Point b, double depth)
@@ -398,22 +423,25 @@ namespace Dora
     /// <summary>A thin twisted rope, two art px thick, light and dark strands taking turns.</summary>
     public class RopeView : FrameworkElement
     {
-        static readonly Brush Light = Px.B("#DEC48C"), Mid = Px.B("#B08C58"), Dark = Px.B("#2E1C10");
-        List<Point> points;
+        // Gold, like plaited hemp in the sun: a light strand and a mid one taking turns, a shaded one underneath.
+        static readonly Brush Light = Px.B("#F4CE8C"), Mid = Px.B("#D69A50"), Dark = Px.B("#7A4318");
+        List<Point>[] pieces;
 
         public RopeView() { IsHitTestVisible = false; Px.Crisp(this); }
 
-        public void Through(List<Point> p)
+        /// <summary>Draws the rope through these runs of points (none hides it).</summary>
+        public void Through(params List<Point>[] runs)
         {
-            points = p;
+            pieces = runs;
             InvalidateVisual();
         }
 
         protected override void OnRender(DrawingContext d)
         {
-            if (points == null || points.Count < 2) return;
+            if (pieces == null) return;
             HashSet<long> done = new HashSet<long>();
-            for (int s = 0; s + 1 < points.Count; s++)
+            foreach (List<Point> points in pieces)
+            for (int s = 0; points != null && s + 1 < points.Count; s++)
             {
                 Point a = points[s], b = points[s + 1];
                 int n = (int)Math.Ceiling(Math.Max(Math.Abs(b.X - a.X), Math.Abs(b.Y - a.Y))) + 1;
@@ -429,11 +457,11 @@ namespace Dora
         }
     }
 
-    /// <summary>The sled under a sign: a plank deck on three struts over a runner that curls up at the front, towards the side it is pulled.</summary>
+    /// <summary>The sled under a sign: one flat plank with rounded ends, a post standing on its top; the rope comes out of both ends.</summary>
     public class SledView : FrameworkElement
     {
-        /// <summary>The whole drawing's height, and how much of it is below the deck's top (where a post stands).</summary>
-        public const double Tall = 8, Body = 6;
+        /// <summary>The plank's height.</summary>
+        public const double Tall = 5;
         readonly Theme t;
         readonly bool tipLeft;
         readonly int wide;
@@ -449,27 +477,24 @@ namespace Dora
             Px.Crisp(this);
         }
 
-        /// <summary>Where a rope ties on, art px from the sled's top-left: the top of the curl.</summary>
-        public Point Tie { get { return new Point(tipLeft ? 1 : wide - 2, 0); } }
+        /// <summary>
+        /// Where the rope comes out of the front (towards Dora) and the back, art px from the sled's top-left: just past
+        /// each end, along the plank's two bottom rows, which is where a rope lying on the ground runs.
+        /// </summary>
+        public Point Tie { get { return new Point(tipLeft ? -1 : wide, Tall - 2); } }
+        public Point Back { get { return new Point(tipLeft ? wide : -1, Tall - 2); } }
 
         protected override void OnRender(DrawingContext d)
         {
+            // A dark edge with the corners cut off, a light row along the top, the face, and a shaded row along the bottom.
             int w = wide;
-            // Drawn with the front on the right, then turned round if it is pulled to the left.
-            Func<int, int> at = delegate(int x) { return tipLeft ? w - 1 - x : x; };
-            // The deck is a plank, shaded like the sign; the struts, the runner and its curl are thin dark lines.
-            bool[,] m = new bool[w, (int)Tall];
-            for (int y = 2; y <= 5; y++)
-                for (int x = 0; x <= w - 4; x++) m[at(x), y] = true;
-            Wood.Fill(d, t, m);
-            Action<int, int> dark = delegate(int x, int y) { Art.Dot(d, t.WoodDark, at(x), y, 1, 1); };
-            dark(w - 2, 0); dark(w - 1, 0);
-            dark(w - 3, 1); dark(w - 1, 1);
-            for (int y = 2; y <= 4; y++) dark(w - 1, y);
-            dark(w - 2, 5);
-            foreach (int x in new[] { 3, w / 2 - 2, w - 8 }) { dark(x, 6); dark(x + 1, 6); }
-            dark(w - 4, 6); dark(w - 3, 6);
-            for (int x = 2; x <= w - 4; x++) dark(x, 7);
+            Art.Dot(d, t.WoodDark, 1, 0, w - 2, 1);
+            Art.Dot(d, t.WoodDark, 0, 1, 1, 3);
+            Art.Dot(d, t.WoodDark, w - 1, 1, 1, 3);
+            Art.Dot(d, t.WoodHi, 1, 1, w - 2, 1);
+            Art.Dot(d, t.WoodMid, 1, 2, w - 2, 1);
+            Art.Dot(d, t.WoodLo, 1, 3, w - 2, 1);
+            Art.Dot(d, t.WoodDark, 1, 4, w - 2, 1);
         }
     }
 

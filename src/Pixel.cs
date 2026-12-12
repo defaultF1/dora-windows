@@ -496,22 +496,22 @@ namespace Dora
         public static FrameworkElement Button(Theme t, string text, bool on, Action click)
         {
             if (t.Village) return Pointer(t, text, on, click, false);
-            return Clickable(StoneButton(t, text, on), click);
+            return Clickable(PlankButton(t, text, on), click);
         }
 
         /// <summary>
-        /// The hills button: a small stone plaque (the castle's 9-slice), 20 art pixels tall, with dark words on the beige
-        /// stone. The main one ("Done", "OK") has a gold coin on its left. The words keep 7 pixels clear of each side, so
-        /// they stay off the rivets in the corners.
+        /// The hills button: a little wooden plank like the castle's "New task" sign (its 9-slice), 20 art pixels tall,
+        /// with cream words edged in dark brown so they read on the wood. The main one ("Done!", "OK") has a gold coin on
+        /// its left. The words keep 7 pixels clear of each side, so they stay off the rivets in the corners.
         /// </summary>
-        static FrameworkElement StoneButton(Theme t, string text, bool on)
+        static FrameworkElement PlankButton(Theme t, string text, bool on)
         {
             string s = t.Cased(text);
-            int span = s.Length == 0 ? 0 : Math.Max(0, (int)Math.Round(Art.Letters(s, 10, StoneInk, t.Font).Width / Px.U) - 1);
+            int span = s.Length == 0 ? 0 : Math.Max(0, (int)Math.Round(Art.Letters(s, 10, PlankInk, t.Font).Width / Px.U) - 1);
             int from = on ? 21 : 7, w = from + span + 7, h = 20;
             Canvas c = new Canvas { Width = Px.S(w), Height = Px.S(h), Background = Brushes.Transparent };
-            FrameworkElement plaque = Looks.Nine("castle_plaque.png", new Thickness(6, 5, 6, 5), w, h, null);
-            c.Children.Add(plaque);
+            FrameworkElement plank = Looks.Nine("castle_sign.png", new Thickness(6, 5, 6, 5), w, h, null);
+            c.Children.Add(plank);
             if (on)
             {
                 FrameworkElement coin = Looks.Image("castle_coin.png");
@@ -520,14 +520,14 @@ namespace Dora
                 c.Children.Add(coin);
             }
             // HudText draws its line box one pixel in from its corner, and the capitals start a pixel below the line box's top.
-            HudText words = new HudText(text, t, StoneInk, null, 10);
+            HudText words = new HudText(text, t, PlankInk, PlankEdge, 10);
             Canvas.SetLeft(words, Px.S(from - 1));
             Canvas.SetTop(words, Px.S(6 - 2));
             c.Children.Add(words);
             return c;
         }
 
-        static readonly Brush StoneInk = Px.B("#3A2414");
+        static readonly Brush PlankInk = Px.B("#F7E3C0"), PlankEdge = Px.B("#2E1C10");
 
         /// <summary>A button that fills the width it is given, with its words in the middle (the page tabs). 17 art pixels tall.</summary>
         public static FrameworkElement Wide(string text, bool on, Action click)

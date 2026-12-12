@@ -42,15 +42,16 @@ namespace Dora
             Grid below = new Grid();
             below.Children.Add(new Post(t, at, foot, false));
             SledView sled = new SledView(t, 34, fromRight);
-            double sx = Math.Round(at + Post.Wide / 2 - 17), top = foot - (SledView.Tall - SledView.Body);
+            double sx = Math.Round(at + Post.Wide / 2 - 17), top = foot;
             sled.HorizontalAlignment = HorizontalAlignment.Left;
             sled.VerticalAlignment = VerticalAlignment.Top;
             sled.Margin = Px.T(sx, top, 0, 0);
             below.Children.Add(sled);
-            below.Height = Px.S(foot + SledView.Body);
+            below.Height = Px.S(foot + SledView.Tall);
             stand.Children.Add(below);
             sign.Children.Add(stand);
             tie = new Point(sx + sled.Tie.X, 4 + boardH + top + sled.Tie.Y);
+            tail = new Point(sx + sled.Back.X, 4 + boardH + top + sled.Back.Y);
         }
 
         protected override void Waiting(double t)
@@ -61,7 +62,7 @@ namespace Dora
         /// <summary>A pat: a paw floats up over her head.</summary>
         protected override void Cheered(double at)
         {
-            fx.PawUp(petX + PetW / 2, high - PetH - 8, "", at);
+            fx.PawUp(petX + PetW / 2, high - 2 - PetH - 8, "", at);
         }
     }
 }

@@ -19,8 +19,8 @@ namespace Dora
 
     /// <summary>
     /// A reminder: Dora tows her sign in from the edge of the screen and barks once. The sign is a card like the castle's
-    /// on a wooden post (hills) or a game dialogue box (village), standing on a little sled. Any answer sends it up in a
-    /// puff of dust.
+    /// over the time on a little post (hills) or a game dialogue box on a short post (village), on a little sled. Any
+    /// answer sends it up in a puff of dust.
     /// </summary>
     public class PetWindow : SledWindow
     {
@@ -102,7 +102,7 @@ namespace Dora
                 ? new[] { Ui.Button("OK", true, Done) }
                 : new[]
                 {
-                    Ui.Button("Done", true, Done),
+                    Ui.Button(rpg ? "Done" : "Done!", true, Done),
                     Ui.Button("10 min", false, delegate { Later(DateTime.Now.AddMinutes(10)); }),
                     Ui.Button("1 hour", false, delegate { Later(DateTime.Now.AddHours(1)); }),
                     Ui.Button(Evening.Date == DateTime.Today ? "Tonight" : "Tomorrow", false, delegate { Later(Evening); })
@@ -166,21 +166,26 @@ namespace Dora
 
         const int SledW = 34;
 
-        /// <summary>The sled under a post whose middle is at "mid" (art px from the sign's left), its tip towards Dora.</summary>
-        FrameworkElement Sled(Theme t, double mid, out Point tieAt, double top)
+        /// <summary>
+        /// The sled under a post whose middle is at "mid" (art px from the sign's left), its top at "top", its front
+        /// towards Dora; "front" and "back" are where the rope comes out of either end.
+        /// </summary>
+        FrameworkElement Sled(Theme t, double mid, double top, out Point front, out Point back)
         {
             SledView sled = new SledView(t, SledW, fromRight);
             double x = Math.Round(mid - SledW / 2.0);
             sled.HorizontalAlignment = HorizontalAlignment.Left;
             sled.VerticalAlignment = VerticalAlignment.Top;
             sled.Margin = Px.T(x, top, 0, 0);
-            tieAt = new Point(x + sled.Tie.X, top + sled.Tie.Y);
+            front = new Point(x + sled.Tie.X, top + sled.Tie.Y);
+            back = new Point(x + sled.Back.X, top + sled.Back.Y);
             return sled;
         }
 
         /// <summary>
-        /// Hills: a card like the castle's (cream stone, a dark edge, a rivet in each corner) on a post of the quest board's
-        /// wood standing on the sled, with the time on a dark plate on the post below it, like the castle's task times.
+        /// Hills: a card like the castle's (cream stone, a dark edge, a rivet in each corner) standing clear above the
+        /// sled, with the time below it on the castle's dark plate, on a short post of the quest board's wood. (The look
+        /// question has no time, so its card stands on the post itself.)
         /// </summary>
         void Signpost(Theme t, FrameworkElement body, string time)
         {
@@ -196,9 +201,8 @@ namespace Dora
             double boardH = Math.Round(board.DesiredSize.Height / Px.U);
 
             StackPanel stand = new StackPanel();
-            stand.Children.Add(new Post(t, at, 4, true));
             stand.Children.Add(board);
-            double foot = 16;
+            double foot = 16;           // from the card's bottom to the sled's top
             Grid below = new Grid();
             if (time != null)
             {
@@ -212,19 +216,23 @@ namespace Dora
                 Canvas.SetLeft(numbers, Px.S(5 - 1));
                 Canvas.SetTop(numbers, Px.S(3 - 2));
                 plate.Children.Add(numbers);
-                plate.Margin = Px.T(Math.Max(0, at + Post.Wide / 2 - Math.Floor(w / 2)), 3, 0, 0);
-                foot = h + 8;
-                below.Children.Add(new Post(t, at, foot, false));
+                // 7 clear under the card, then the plate, centred under it, and 8 of post down to the sled.
+                const double clear = 7, stub = 8;
+                plate.Margin = Px.T(Math.Max(0, at + Post.Wide / 2 - Math.Floor(w / 2)), clear, 0, 0);
+                foot = clear + h + stub;
+                Post post = new Post(t, at, stub, false);
+                post.Margin = Px.T(at, clear + h, 0, 0);
+                below.Children.Add(post);
                 below.Children.Add(plate);
             }
             else below.Children.Add(new Post(t, at, foot, false));
-            // The post's foot stands on the sled's runner; the curled tip rises beside it.
-            Point tieAt;
-            below.Children.Add(Sled(t, at + Post.Wide / 2, out tieAt, foot - (SledView.Tall - SledView.Body)));
-            below.Height = Px.S(foot + SledView.Body);
+            Point front, back;
+            below.Children.Add(Sled(t, at + Post.Wide / 2, foot, out front, out back));
+            below.Height = Px.S(foot + SledView.Tall);
             stand.Children.Add(below);
             sign.Children.Add(stand);
-            tie = new Point(tieAt.X, 4 + boardH + tieAt.Y);
+            tie = new Point(front.X, boardH + front.Y);
+            tail = new Point(back.X, boardH + back.Y);
         }
 
         /// <summary>Village: a game dialogue box with a blinking "more" arrow, on a short post standing on the sled.</summary>
@@ -250,15 +258,16 @@ namespace Dora
             double at = Math.Floor((wide - Post.Wide) / 2), foot = 10;
             Grid below = new Grid();
             below.Children.Add(new Post(t, at, foot, false));
-            Point tieAt;
-            below.Children.Add(Sled(t, at + Post.Wide / 2, out tieAt, foot - (SledView.Tall - SledView.Body)));
-            below.Height = Px.S(foot + SledView.Body);
+            Point front, back;
+            below.Children.Add(Sled(t, at + Post.Wide / 2, foot, out front, out back));
+            below.Height = Px.S(foot + SledView.Tall);
 
             StackPanel stand = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
             stand.Children.Add(face);
             stand.Children.Add(below);
             sign.Children.Add(stand);
-            tie = new Point(tieAt.X, boxH + tieAt.Y);
+            tie = new Point(front.X, boxH + front.Y);
+            tail = new Point(back.X, boxH + back.Y);
         }
 
         /// <summary>The hills card bursts into its cream and the post's wood; the village box into wood and white, as before.</summary>
@@ -306,7 +315,7 @@ namespace Dora
         /// <summary>Only real tasks earn a paw: "+1" floats up over her head.</summary>
         protected override void Cheered(double at)
         {
-            if (treat) fx.PawUp(petX + PetW / 2, high - PetH - 8, "+" + items.Count, at);
+            if (treat) fx.PawUp(petX + PetW / 2, high - 2 - PetH - 8, "+" + items.Count, at);
         }
 
         protected override void Waiting(double t)
