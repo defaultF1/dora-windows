@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 
 namespace Dora
@@ -17,7 +18,9 @@ namespace Dora
     public abstract class SledWindow : Window
     {
         protected enum Mode { Enter, Wait, Celebrate, Leave }
-        protected const double PetW = 66, PetH = 80, DogW = 88, DogH = 84, Edge = 18, Headroom = 46, Gap = 16;
+        // Her sitting drawings are 66 by 80 and shown at Sprites.Seated, so she sits at the size she trots.
+        protected const double PetW = 79, PetH = 96, DogW = 88, DogH = 84, Edge = 18, Headroom = 46, Gap = 16;
+        const double K = Sprites.Seated;                // art px a pixel of the sitting drawings
         const double PoofRoom = 24;                     // clear air over the sign for its puff of dust
         const double Pull = 115, Trot = 170;            // art px a second: towing the sign in, trotting off
         const double Stride = 14, TrotSteps = 8;        // the walk drawings change every 14 art px towing, 8 times a second trotting
@@ -31,6 +34,7 @@ namespace Dora
 
         readonly Canvas canvas = new Canvas { ClipToBounds = true };
         protected readonly Image pet = Sprites.Make(Sprites.Idle);
+        BitmapSource drawing;                   // the drawing she shows now
         protected readonly FxLayer fx = new FxLayer();
         /// <summary>The sign with its post and sled; a subclass fills it in BuildSign.</summary>
         protected readonly Grid sign = new Grid();
@@ -65,6 +69,7 @@ namespace Dora
             // She always faces the sign: the drawings face right.
             facing.ScaleX = fromRight ? 1 : -1;
             pet.Cursor = System.Windows.Input.Cursors.Hand;
+            Show(Sprites.Idle);
             canvas.Children.Add(sign);
             canvas.Children.Add(rope);
             canvas.Children.Add(pet);
@@ -73,6 +78,17 @@ namespace Dora
             timer.Interval = TimeSpan.FromMilliseconds(30);
             timer.Tick += delegate { Tick(); };
         }
+
+        /// <summary>One of her drawings: a sitting one at Sprites.Seated, a walk one as drawn.</summary>
+        void Show(BitmapSource s)
+        {
+            drawing = s;
+            bool sits = s == Sprites.Idle || s == Sprites.Hold || s == Sprites.Celebrate;
+            Sprites.Set(pet, s, sits ? K : 1);
+        }
+
+        /// <summary>The sign's colours for its puff of dust.</summary>
+        protected virtual Brush[] Dust { get { Theme t = Theme.Now; return new[] { t.WoodHi, t.WoodMid, t.WoodLo, Brushes.White }; } }
 
         /// <summary>Fills "sign" (the sign standing on its sled, foot at the bottom) and sets "tie".</summary>
         protected abstract void BuildSign();
@@ -183,7 +199,7 @@ namespace Dora
                     double p = 1 - Math.Pow(1 - t / pull, 1.7);
                     dogX = from + (DogRest - from) * p;
                     double gone = Math.Abs(dogX - from);
-                    Sprites.Set(pet, Sprites.Tow[(4 - (int)(gone / Stride) % 4) % 4]);
+                    Show(Sprites.Tow[(4 - (int)(gone / Stride) % 4) % 4]);
                     PlaceDog(dogX);
                     // The sled jolts over a bump now and then.
                     PlaceSign(signX + dogX - DogRest, gone % 26 < 3 && t < pull - 0.2 ? -1 : 0);
@@ -193,7 +209,7 @@ namespace Dora
                 {
                     // Stopped: the rope goes slack before she lets go of it.
                     dogX = DogRest;
-                    Sprites.Set(pet, Sprites.Tow[1]);
+                    Show(Sprites.Tow[1]);
                     PlaceDog(dogX);
                     PlaceSign(signX, 0);
                     rope.Through(Slack((t - pull) / Sits));
@@ -240,21 +256,21 @@ namespace Dora
                 double stay = happy ? Happy : Calm;
                 if (t < stay)
                 {
-                    if (!sitting) { Sprites.Set(pet, Sprites.Tow[1]); PlaceDog(dogX); }
+                    if (!sitting) { Show(Sprites.Tow[1]); PlaceDog(dogX); }
                     else if (happy && t >= Cheer)
                     {
                         if (!cheered) { cheered = true; Cheered(began + Cheer); }
-                        Sprites.Set(pet, Sprites.Celebrate);
+                        Show(Sprites.Celebrate);
                         PlacePet(Math.Round(Math.Sin(t * 22) * 2), 0);
                     }
-                    else { Sprites.Set(pet, Sprites.Idle); PlacePet(0, 0); }
+                    else { Show(Sprites.Idle); PlacePet(0, 0); }
                 }
                 else
                 {
                     // Off she trots, back the way she came.
                     if (double.IsNaN(setOff)) setOff = sitting ? DogRest : dogX;
                     double x = setOff + (fromRight ? 1 : -1) * Trot * (t - stay);
-                    Sprites.Set(pet, Sprites.Tow[(int)(now * TrotSteps) % 4]);
+                    Show(Sprites.Tow[(int)(now * TrotSteps) % 4]);
                     PlaceDog(x);
                     if ((fromRight && x > wide) || (!fromRight && x < -DogW)) { Finish(); return; }
                 }
@@ -269,7 +285,7 @@ namespace Dora
         void Sit(double at)
         {
             sitting = true;
-            Sprites.Set(pet, Sprites.Idle);
+            Show(Sprites.Idle);
             PlacePet(0, 0);
             PlaceSign(signX, 0);
             rope.Through(Dropped());
@@ -279,28 +295,27 @@ namespace Dora
         void Bark(double at)
         {
             Theme t = Theme.Now;
-            double top = high - PetH + 4;
+            double top = high - PetH + 4 * K;
             if (t.Village)
             {
                 // The game's "!" floating just over her head (the middle of which is a little left of the drawing's).
-                double head = petX + (fromRight ? 30 : PetW - 30);
+                double head = petX + Math.Round(fromRight ? 30 * K : PetW - 30 * K);
                 fx.Emote(head, top - 22, at);
             }
             else
             {
                 // Just clear of her head, which is a little off the middle of the drawing (and the drawing is turned
-                // round when she sits on the right). Rows 12 to 22 of it reach from x 4 to 53.
-                double headLeft = fromRight ? 4 : PetW - 1 - 53, headRight = fromRight ? 53 : PetW - 1 - 4;
-                fx.BarkMarks(petX + headLeft - 1, petX + headRight + 2, top + 12, at);
+                // round when she sits on the right). Rows 12 to 22 of it reach from x 4 to 53 (times K, shown bigger).
+                double headLeft = Math.Round(fromRight ? 4 * K : PetW - 54 * K), headRight = Math.Round(fromRight ? 54 * K - 1 : PetW - 1 - 4 * K);
+                fx.BarkMarks(petX + headLeft - 1, petX + headRight + 2, top + Math.Round(12 * K), at);
             }
             if (!Silent) Sound.Bark();
         }
 
         void Poof(double at)
         {
-            Theme t = Theme.Now;
             double x = Canvas.GetLeft(sign) / Px.U, y = Canvas.GetTop(sign) / Px.U;
-            fx.Poof(x, y, signW, signH, new[] { t.WoodHi, t.WoodMid, t.WoodLo, Brushes.White }, at);
+            fx.Poof(x, y, signW, signH, Dust, at);
         }
 
         /// <summary>The walk drawing with its left at x.</summary>
@@ -316,7 +331,7 @@ namespace Dora
             double w = pet.Width / Px.U, h = pet.Height / Px.U;
             Canvas.SetLeft(pet, Px.Snap(petX + (PetW - w) / 2 + sideways));
             // The sitting drawing has a little empty space under the paws.
-            double gap = pet.Source == Sprites.Idle ? 4 : 0;
+            double gap = drawing == Sprites.Idle ? 4 * K : 0;
             Canvas.SetTop(pet, Px.Snap(high - h + gap + down));
         }
 
@@ -346,7 +361,7 @@ namespace Dora
         {
             Point a = Tied;
             double d = fromRight ? -1 : 1, g = high - 2;
-            double paw = petX + (fromRight ? 52 : PetW - 52);
+            double paw = petX + Math.Round(fromRight ? 52 * K : PetW - 52 * K);
             List<Point> p = new List<Point> { a, new Point(a.X + 3 * d, g) };
             p.Add(new Point(paw + 9 * -d, g));
             p.Add(new Point(paw + 4 * -d, g - 3));
@@ -589,8 +604,7 @@ namespace Dora
             for (int i = 0; i < lines.Count; i++)
             {
                 double x = x0 + 9 + Math.Floor((textW - Wide(t, lines[i])) / 2.0), y = y0 + i * t.LineSize;
-                if (t.Village) Art.EdgedText(d, lines[i], t.TextSize, x, y, 1, Cream, t.WoodDark, t.Font);
-                else Art.Plain(d, lines[i], t.TextSize, x, y, t.Ink, t.Font);
+                Art.EdgedText(d, lines[i], t.TextSize, x, y, 1, Cream, t.WoodDark, t.Font);
             }
         }
     }

@@ -18,12 +18,16 @@ namespace Dora
     }
 
     /// <summary>
-    /// A reminder: Dora tows her sign in from the edge of the screen and barks once. The sign is a wooden signpost
-    /// (hills) or a game dialogue box (village), standing on a little sled. Any answer sends it up in a puff of dust.
+    /// A reminder: Dora tows her sign in from the edge of the screen and barks once. The sign is a card like the castle's
+    /// on a wooden post (hills) or a game dialogue box (village), standing on a little sled. Any answer sends it up in a
+    /// puff of dust.
     /// </summary>
     public class PetWindow : SledWindow
     {
         static readonly Brush White = Px.B("#FFFFFF");
+        // The castle cards' colours: the red of their headings, the cream of their faces and of the words on a dark plate.
+        static readonly Brush Heading = Px.B("#A63A26"), Card = Px.B("#F0D5A9"), CardLight = Px.B("#FFF0D3"), CardShade = Px.B("#CBA97C"),
+            Cream = Px.B("#F7E3C0");
 
         List<Delivery> items;
         FrameworkElement more;      // the blinking "more" arrow of a dialogue box
@@ -83,7 +87,8 @@ namespace Dora
                 body.Children.Add(head);
                 if (opener != null) body.Children.Add(Line(t, opener, t.Soft));
             }
-            else if (opener != null) body.Children.Add(Line(t, opener, t.Soft));
+            // On the card the opener is its heading, in the castle cards' red.
+            else if (opener != null) body.Children.Add(Line(t, opener, Heading));
             // Each task on its own bulleted line, wrapped lines indented under the first, so one task never runs into the next.
             for (int i = 0; i < items.Count && i < 5; i++)
             {
@@ -173,11 +178,18 @@ namespace Dora
             return sled;
         }
 
-        /// <summary>Hills: a wooden board on a post standing on the sled, with the time on a little plate nailed below the board.</summary>
+        /// <summary>
+        /// Hills: a card like the castle's (cream stone, a dark edge, a rivet in each corner) on a post of the quest board's
+        /// wood standing on the sled, with the time on a dark plate on the post below it, like the castle's task times.
+        /// </summary>
         void Signpost(Theme t, FrameworkElement body, string time)
         {
-            WoodBox board = new WoodBox(t, Px.T(7, 5, 7, 6));
-            board.Child = body;
+            // The words start 9 in from the card's sides and their capitals 7 down from its top, as on the castle cards
+            // (the card's own edge takes 6 at the sides and 5 at the top and bottom; a line's capitals start 3 below its top).
+            body.Margin = Px.T(3, -1, 3, 2);
+            FrameworkElement board = Looks.Nine("castle_plaque.png", new Thickness(6, 5, 6, 5), 0, 0, body);
+            board.HorizontalAlignment = HorizontalAlignment.Left;
+            board.VerticalAlignment = VerticalAlignment.Top;
             board.Measure(Any);
             // The post is centred under the board, on whole art pixels.
             double wide = Math.Round(board.DesiredSize.Width / Px.U), at = Math.Floor((wide - Post.Wide) / 2);
@@ -190,15 +202,18 @@ namespace Dora
             Grid below = new Grid();
             if (time != null)
             {
-                // Wide enough sides that the nails clear the numbers.
-                WoodBox plate = new WoodBox(t, Px.T(6, 1, 6, 1));
-                plate.Child = t.Text(time, t.Ink);
-                plate.Measure(Any);
-                double w = Math.Round(plate.DesiredSize.Width / Px.U), h = Math.Round(plate.DesiredSize.Height / Px.U);
-                plate.HorizontalAlignment = HorizontalAlignment.Left;
-                plate.VerticalAlignment = VerticalAlignment.Top;
-                plate.Margin = Px.T(Math.Max(0, at + Post.Wide / 2 - Math.Floor(w / 2)), 2, 0, 0);
-                foot = h + 7;
+                // The castle's dark time plate: 13 tall, the cream numbers 5 in from its sides with their capitals 3 down.
+                int span = Math.Max(0, (int)Math.Round(Art.Letters(time, 10, Cream, t.Font).Width / Px.U) - 1);
+                double w = span + 10, h = 13;
+                Canvas plate = new Canvas { Width = Px.S(w), Height = Px.S(h), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top };
+                plate.Children.Add(Looks.Nine("castle_plate.png", new Thickness(3, 3, 3, 3), w, h, null));
+                // HudText draws its line box one pixel in from its corner, and the capitals start a pixel below the line box's top.
+                HudText numbers = new HudText(time, t, Cream, null, 10);
+                Canvas.SetLeft(numbers, Px.S(5 - 1));
+                Canvas.SetTop(numbers, Px.S(3 - 2));
+                plate.Children.Add(numbers);
+                plate.Margin = Px.T(Math.Max(0, at + Post.Wide / 2 - Math.Floor(w / 2)), 3, 0, 0);
+                foot = h + 8;
                 below.Children.Add(new Post(t, at, foot, false));
                 below.Children.Add(plate);
             }
@@ -244,6 +259,16 @@ namespace Dora
             stand.Children.Add(below);
             sign.Children.Add(stand);
             tie = new Point(tieAt.X, boxH + tieAt.Y);
+        }
+
+        /// <summary>The hills card bursts into its cream and the post's wood; the village box into wood and white, as before.</summary>
+        protected override Brush[] Dust
+        {
+            get
+            {
+                Theme t = Theme.Now;
+                return t.Village ? base.Dust : new[] { CardLight, Card, CardShade, t.WoodMid };
+            }
         }
 
         /// <summary>8 pm today, or 9 am tomorrow once the evening has begun.</summary>

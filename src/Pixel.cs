@@ -72,7 +72,7 @@ namespace Dora
         public string Name, Label;
         public Brush Panel, Row, Line, Ink, Soft, Accent, AccentInk, Button, Time, Note, Shade, Chip, Sky, Grass;
         public Brush Dark, Shine, TrailInk, TrailHalo;
-        /// <summary>The look's wood, for signposts, sleds and the break-walk arrow: edge, light top row, face, shade.</summary>
+        /// <summary>The wood of signposts, sleds and the break-walk arrow, the quest board's in both looks: edge, light top row, face, shade.</summary>
         public Brush WoodDark, WoodHi, WoodMid, WoodLo;
 
         public static readonly Theme[] All =
@@ -83,7 +83,7 @@ namespace Dora
                 Accent = Px.B("#5CB83C"), AccentInk = Px.B("#FFFFFF"), Button = Px.B("#FFF8EA"), Time = Px.B("#C2541B"),
                 Note = Px.B("#DDA46A"), Shade = Px.B("#B97B45"), Chip = Px.B("#F7E7C4"), Sky = Px.B("#9DD3F5"), Grass = Px.B("#8CC47A"),
                 Dark = Px.B("#2E1C10"), Shine = Px.B("#FFFFFF"), TrailInk = Px.B("#3A2414"), TrailHalo = Px.B("#FFF8EA"),
-                WoodDark = Px.B("#2E1C10"), WoodHi = Px.B("#EBC28E"), WoodMid = Px.B("#DDA46A"), WoodLo = Px.B("#B97B45")
+                WoodDark = Px.B("#2C150E"), WoodHi = Px.B("#C97C48"), WoodMid = Px.B("#B46A3E"), WoodLo = Px.B("#8F4F2D")
             },
             new Theme
             {
@@ -340,7 +340,7 @@ namespace Dora
         }
     }
 
-    /// <summary>A wooden board with planks and a nail in each corner: the hills sign and its time plate.</summary>
+    /// <summary>A wooden board with planks and a nail in each corner: the frame of the hills picture on the first-run question.</summary>
     public class WoodBox : ArtBox
     {
         static readonly Brush Top = Px.B("#EBC28E"), Nail = Px.B("#8C8C8C"), NailShine = Px.B("#E0E0E0");
@@ -1008,6 +1008,12 @@ namespace Dora
             return b;
         }
 
+        /// <summary>
+        /// How much bigger than drawn her sitting drawings (idle, hold, celebrate) are shown beside a sign. Her head is 39
+        /// art px tall in idle.png and 47 in walk_big.png, so at 1.2 she is the same size sitting down as trotting off.
+        /// </summary>
+        public const double Seated = 1.2;
+
         public static Image Make(BitmapSource s)
         {
             Image i = new Image { Stretch = Stretch.Fill };
@@ -1016,12 +1022,44 @@ namespace Dora
             return i;
         }
 
-        public static void Set(Image i, BitmapSource s)
+        public static void Set(Image i, BitmapSource s) { Set(i, s, 1); }
+
+        /// <summary>
+        /// Shows drawing s at "scale" times its size. At a size that is not a whole number of screen pixels to a drawing
+        /// pixel, plain nearest-neighbour would make some of its pixels a screen pixel wider than others; so the drawing is
+        /// blown up a whole number of times with hard edges first and then shrunk smoothly to the size, which keeps every
+        /// pixel the same size and only softens its edges by part of a screen pixel.
+        /// </summary>
+        public static void Set(Image i, BitmapSource s, double scale)
         {
-            if (i.Source == s) return;
-            i.Source = s;
-            i.Width = Px.S(s.PixelWidth);
-            i.Height = Px.S(s.PixelHeight);
+            BitmapSource shown = scale == 1 ? s : Blown(s, (int)Math.Max(2, Math.Ceiling(scale * Px.U * Px.Dpi)));
+            if (i.Source == shown) return;
+            i.Source = shown;
+            i.Width = Whole(s.PixelWidth * scale);
+            i.Height = Whole(s.PixelHeight * scale);
+            RenderOptions.SetBitmapScalingMode(i, scale == 1 ? BitmapScalingMode.NearestNeighbor : BitmapScalingMode.HighQuality);
+        }
+
+        /// <summary>A size in art pixels, to the nearest whole screen pixel, in WPF units.</summary>
+        static double Whole(double art) { return Math.Round(art * Px.U * Px.Dpi) / Px.Dpi; }
+
+        static readonly Dictionary<BitmapSource, BitmapSource> blown = new Dictionary<BitmapSource, BitmapSource>();
+
+        /// <summary>The drawing with every pixel made k by k (kept, as the same few drawings are shown over and over).</summary>
+        static BitmapSource Blown(BitmapSource s, int k)
+        {
+            BitmapSource b;
+            if (blown.TryGetValue(s, out b) && b.PixelWidth == s.PixelWidth * k) return b;
+            FormatConvertedBitmap c = new FormatConvertedBitmap(s, PixelFormats.Pbgra32, null, 0);
+            int w = c.PixelWidth, h = c.PixelHeight;
+            int[] p = new int[w * h], q = new int[w * k * h * k];
+            c.CopyPixels(p, w * 4, 0);
+            for (int y = 0; y < h * k; y++)
+                for (int x = 0; x < w * k; x++) q[y * w * k + x] = p[(y / k) * w + x / k];
+            b = BitmapSource.Create(w * k, h * k, 96, 96, PixelFormats.Pbgra32, null, q, w * k * 4);
+            b.Freeze();
+            blown[s] = b;
+            return b;
         }
     }
 
